@@ -25,12 +25,15 @@ flowchart LR
 ## Setup (about 30 minutes)
 
 ### 1. Prerequisites
-- Docker Desktop (Windows: enable the WSL 2 backend)
+- Either **Node.js 24 LTS, Python 3.11+, ffmpeg and cloudflared** (see [Run without Docker](#run-without-docker-windows), the default), or Docker Desktop with the WSL 2 backend
 - A Groq account (free): https://console.groq.com → API Keys
 - A Telegram account
 - A Google account and a Notion workspace
 
 ### 2. Start the stack
+Without Docker (Windows): follow [Run without Docker](#run-without-docker-windows) below, then continue with step 4.
+
+With Docker:
 ```bash
 cp .env.example .env          # then set N8N_ENCRYPTION_KEY
 docker compose up -d --build
@@ -63,6 +66,42 @@ Also: message @userinfobot on Telegram to get your chat id and put it in `.env` 
 ### 6. Import the workflows
 n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings.
 
+## Run without Docker (Windows)
+n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.
+
+**One-time install**
+
+n8n 2.x needs **Node 24 LTS**. Node 26 does not work yet: some of n8n's native modules (e.g. the Kafka client) have no prebuilt Windows binaries for it and would need Visual Studio build tools. If your system Node is not 24, use a portable copy just for n8n (your system Node is left alone):
+```powershell
+# download node-v24.x-win-x64.zip from https://nodejs.org/dist/latest-v24.x/ and unzip it to %USERPROFILE%\tools\node24
+$env:Path = "$env:USERPROFILE\tools\node24;$env:Path"
+npm install -g --prefix "$env:USERPROFILE\tools\node24" n8n
+```
+The start script puts `%USERPROFILE%\tools\node24` first on `PATH` automatically (override with `N8N_NODE_DIR`).
+```powershell
+pip install -r services/media-prep/requirements.txt # FastAPI + uvicorn
+copy .env.example .env                              # then set N8N_ENCRYPTION_KEY
+```
+ffmpeg and cloudflared must be on `PATH` (`ffmpeg -version`, `cloudflared --version`).
+
+**Start everything**
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+```
+The script reads `.env`, sets `GENERIC_TIMEZONE`/`TZ` to `Asia/Kolkata` and `MEDIA_PREP_URL=http://localhost:8000`, then opens two windows:
+- **media-prep** — `uvicorn app.main:app --port 8000`, working files in `.local/media-data` (gitignored). Check http://localhost:8000/health.
+- **n8n** — `n8n start` at http://localhost:5678, data in `%USERPROFILE%\.n8n`.
+
+Options: `-Tunnel` also starts a Cloudflare quick tunnel; `-NoN8n` / `-NoMediaPrep` start only one service. Stop a service by closing its window (or Ctrl+C in it).
+
+**Public URL for Telegram (native)**
+```powershell
+cloudflared tunnel --url http://localhost:5678
+```
+Copy the `https://....trycloudflare.com` URL into `.env` as `WEBHOOK_URL=https://....trycloudflare.com/`, then close the n8n window and run the start script with `-NoMediaPrep` to restart n8n. The URL changes every time the tunnel restarts.
+
+> Keep `N8N_ENCRYPTION_KEY` unchanged once n8n has started: it encrypts the credentials stored in `%USERPROFILE%\.n8n`.
+
 ## media-prep service
 A small FastAPI + ffmpeg service. It turns any audio or video into mono 16 kHz MP3 chunks of 10 minutes (about 2.4 MB each), safely under the Whisper upload limit, and returns each chunk's start offset so the transcript timestamps line up.
 
@@ -82,7 +121,8 @@ python -m pytest -q
 
 ## Repo layout
 ```
-docker-compose.yml   n8n + media-prep + optional tunnel
+scripts/             start-local.ps1: native Windows start (no Docker)
+docker-compose.yml   optional Docker alternative: n8n + media-prep + tunnel
 services/media-prep  FastAPI + ffmpeg chunking service
 workflows/           exported n8n workflows
 prompts/             LLM prompts (extraction, edits, follow-up email)

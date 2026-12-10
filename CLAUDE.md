@@ -8,8 +8,10 @@ It is a portfolio project for Niket Korgaonkar (GitHub: NiKeT972, repo: `actionl
 It should show: n8n workflow design, LLM structured extraction, human-in-the-loop approval, error handling, and an evaluation of extraction quality.
 
 ## Stack
-- **n8n**, self-hosted locally with Docker Compose (Windows 11 laptop, 16 GB RAM, no GPU)
-- **media-prep**: a small Python FastAPI service in the same compose file (ffmpeg: convert video to audio, compress, split into chunks)
+- **n8n**, self-hosted and run **natively on Windows without Docker** (Windows 11 laptop, 16 GB RAM, no GPU, little free disk). Needs **Node 24 LTS** (Node 26 fails: no prebuilt Windows binaries for some native modules); a portable Node 24 in `%USERPROFILE%\tools\node24` holds n8n, system Node is untouched. Data lives in `%USERPROFILE%\.n8n`.
+- **media-prep**: a small Python FastAPI service (ffmpeg: convert video to audio, compress, split into chunks), run natively with uvicorn on port 8000. Its working files go in `.local/media-data` (gitignored, set via `MEDIA_DATA_DIR`).
+- `scripts/start-local.ps1` loads `.env` and starts both (plus an optional cloudflared tunnel with `-Tunnel`). n8n reaches media-prep at `http://localhost:8000` (`MEDIA_PREP_URL`).
+- `docker-compose.yml` is kept as an **optional alternative** (there `MEDIA_PREP_URL=http://media-prep:8000`). Workflows must read `$env.MEDIA_PREP_URL`, never hard-code the host.
 - **Transcription:** Groq Whisper API (`whisper-large-v3-turbo` or the current equivalent; check Groq's model list)
 - **LLM:** Groq (a current Llama 70B-class model; check the model list) with JSON output. Keep the model name in one env var so it can be swapped for Gemini.
 - **Outputs:** Notion (two databases), Gmail (drafts only), Google Calendar, Telegram bot
@@ -28,7 +30,8 @@ It should show: n8n workflow design, LLM structured extraction, human-in-the-loo
 actionloop/
   CLAUDE.md
   README.md
-  docker-compose.yml        # n8n + media-prep
+  scripts/start-local.ps1   # native Windows start (n8n + media-prep + optional tunnel)
+  docker-compose.yml        # optional Docker alternative
   .env.example
   services/media-prep/      # FastAPI + ffmpeg, Dockerfile, tests
   workflows/
@@ -72,17 +75,18 @@ The extraction step must return JSON that passes this check (validate it in a Co
 - For a long transcript (more than about 12k tokens), extract from each chunk and then merge, removing duplicate action items.
 
 ## Progress
-- [x] Phase 0: Setup (docker-compose with n8n, media-prep and an optional cloudflared tunnel; .env.example; notion/schema.md; README setup steps)
+- [x] Phase 0: Setup (native Windows run via scripts/start-local.ps1; docker-compose kept as an optional alternative; .env.example; notion/schema.md; README setup steps)
 - [x] Phase 1: media-prep service (6 pytest tests passing)
 - [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
 - [ ] Phase 2 onward
 
-Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. Use the `tunnel` profile and set WEBHOOK_URL (see README step 3). n8n reaches media-prep at http://media-prep:8000 inside Docker (env MEDIA_PREP_URL).
+Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. Run `cloudflared tunnel --url http://localhost:5678` (or `start-local.ps1 -Tunnel`), put the URL in WEBHOOK_URL and restart n8n (see README). n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
 
 ## Phases (build in order; finish each phase's "done when" before moving on)
 
 ### Phase 0: Setup
-- Docker Compose with n8n (timezone Asia/Kolkata, persistent volume) and media-prep. Both should start with `docker compose up`.
+- n8n (Node 24 LTS, timezone Asia/Kolkata, `N8N_ENCRYPTION_KEY` from `.env`, data in `%USERPROFILE%\.n8n`) and media-prep (uvicorn on port 8000, `MEDIA_DATA_DIR=.local/media-data`) run natively on Windows without Docker. Both start with `scripts/start-local.ps1`.
+- `docker-compose.yml` stays as an optional alternative for machines with Docker (`docker compose up`).
 - `notion/schema.md`: a **Meetings** database (Title, Date, Summary, Decisions, Recording link, Status) and an **Action Items** database (Task, Owner, Due, Priority, Status = To do/Doing/Done, Meeting as a relation, Source quote).
 - A README section listing the step-by-step credential setup Niket does himself.
 - **Done when:** n8n opens at localhost:5678, media-prep `/health` responds, and the README setup steps are written.

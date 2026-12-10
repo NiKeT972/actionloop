@@ -7,3 +7,4 @@ samples/*.mp3
 samples/*.wav
 !samples/demo_*.mp3
 eval/runs/
+.local/
