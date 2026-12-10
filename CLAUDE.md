@@ -78,7 +78,8 @@ The extraction step must return JSON that passes this check (validate it in a Co
 - [x] Phase 0: Setup (native Windows run via scripts/start-local.ps1; docker-compose kept as an optional alternative; .env.example; notion/schema.md; README setup steps)
 - [x] Phase 1: media-prep service (6 pytest tests passing)
 - [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
-- [ ] Phase 2 onward
+- [~] Phase 2: 01_intake built (form, Telegram, Drive) + stub 02. Form and Telegram paths tested end to end. Drive trigger is disabled until the Google OAuth credential exists and it is tested.
+- [ ] Phase 3 onward
 
 Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. Run `cloudflared tunnel --url http://localhost:5678` (or `start-local.ps1 -Tunnel`), put the URL in WEBHOOK_URL and restart n8n (see README). n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
 
