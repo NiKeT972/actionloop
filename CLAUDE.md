@@ -1,0 +1,133 @@
+# ActionLoop — Meeting-to-Action Pipeline (n8n)
+
+## What this project is
+ActionLoop turns a meeting recording into finished follow-up work:
+recording → transcript → summary, decisions and action items → human approval on Telegram → Notion tasks, Gmail follow-up drafts and Calendar events → daily reminder digest.
+
+It is a portfolio project for Niket Korgaonkar (GitHub: NiKeT972, repo: `actionloop`).
+It should show: n8n workflow design, LLM structured extraction, human-in-the-loop approval, error handling, and an evaluation of extraction quality.
+
+## Stack
+- **n8n**, self-hosted locally with Docker Compose (Windows 11 laptop, 16 GB RAM, no GPU)
+- **media-prep**: a small Python FastAPI service in the same compose file (ffmpeg: convert video to audio, compress, split into chunks)
+- **Transcription:** Groq Whisper API (`whisper-large-v3-turbo` or the current equivalent; check Groq's model list)
+- **LLM:** Groq (a current Llama 70B-class model; check the model list) with JSON output. Keep the model name in one env var so it can be swapped for Gemini.
+- **Outputs:** Notion (two databases), Gmail (drafts only), Google Calendar, Telegram bot
+- **Run log:** Google Sheet `ActionLoop – Run Log`
+
+## Hard rules
+1. **Never put secrets in code or workflow JSON.** Niket creates every credential himself in the n8n UI (Groq, Telegram, Google OAuth, Notion). Workflows refer to credentials by name only. Keep `.env` in `.gitignore` and commit an `.env.example`.
+2. **Gmail creates drafts only. Never send email.**
+3. Nothing is written to Notion, Gmail or Calendar until the Telegram approval comes back as **Approve**.
+4. Use the n8n-mcp server, or the n8n docs, to confirm node names and parameters before writing workflow JSON. Don't guess node schemas.
+5. After each phase: export the workflows to `workflows/`, update the README, and make one commit with a clear message.
+6. All times are in IST (Asia/Kolkata). Resolve relative deadlines ("by Friday", "next week") against the meeting date.
+
+## Repo layout
+```
+actionloop/
+  CLAUDE.md
+  README.md
+  docker-compose.yml        # n8n + media-prep
+  .env.example
+  services/media-prep/      # FastAPI + ffmpeg, Dockerfile, tests
+  workflows/
+    01_intake.json
+    02_transcribe_extract.json
+    03_approval_actions.json
+    04_daily_digest.json
+    99_error_handler.json
+  prompts/
+    extract_actions.md
+    followup_email.md
+    apply_edits.md
+  notion/schema.md          # database properties to create manually
+  samples/                  # synthetic demo meetings (audio + script)
+  eval/                     # test transcripts, expected outputs, scoring script, results
+  docs/                     # architecture diagram, screenshots, demo GIF
+```
+
+## Data contract (LLM extraction output)
+The extraction step must return JSON that passes this check (validate it in a Code node):
+```json
+{
+  "meeting_title": "string",
+  "meeting_date": "YYYY-MM-DD",
+  "attendees": [{"name": "string", "email": "string|null"}],
+  "summary": "5–8 sentence summary",
+  "decisions": [{"decision": "string", "source_quote": "string"}],
+  "action_items": [{
+    "task": "string, starts with a verb",
+    "owner": "string|null",
+    "due_date": "YYYY-MM-DD|null",
+    "priority": "high|medium|low",
+    "source_quote": "exact words from the transcript"
+  }],
+  "open_questions": ["string"],
+  "follow_up_meeting": {"needed": true, "proposed_datetime": "ISO 8601|null", "agenda": "string|null"}
+}
+```
+- If the output is invalid, retry once with the validation error added to the prompt. If it fails again, send it to the error handler.
+- `source_quote` must actually appear in the transcript (fuzzy match ≥ 0.85). Mark items that fail this check as `unverified` in the Telegram message.
+- For a long transcript (more than about 12k tokens), extract from each chunk and then merge, removing duplicate action items.
+
+## Progress
+- [x] Phase 0: Setup (docker-compose with n8n, media-prep and an optional cloudflared tunnel; .env.example; notion/schema.md; README setup steps)
+- [x] Phase 1: media-prep service (6 pytest tests passing)
+- [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
+- [ ] Phase 2 onward
+
+Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. Use the `tunnel` profile and set WEBHOOK_URL (see README step 3). n8n reaches media-prep at http://media-prep:8000 inside Docker (env MEDIA_PREP_URL).
+
+## Phases (build in order; finish each phase's "done when" before moving on)
+
+### Phase 0: Setup
+- Docker Compose with n8n (timezone Asia/Kolkata, persistent volume) and media-prep. Both should start with `docker compose up`.
+- `notion/schema.md`: a **Meetings** database (Title, Date, Summary, Decisions, Recording link, Status) and an **Action Items** database (Task, Owner, Due, Priority, Status = To do/Doing/Done, Meeting as a relation, Source quote).
+- A README section listing the step-by-step credential setup Niket does himself.
+- **Done when:** n8n opens at localhost:5678, media-prep `/health` responds, and the README setup steps are written.
+
+### Phase 1: media-prep service
+- `POST /prepare`: accepts an audio or video file (or a URL to one) and returns a list of mono 16 kHz MP3 chunks, each under 20 MB and about 10 minutes long, with start offsets.
+- Include pytest tests covering short audio, long audio and video input.
+- **Done when:** the tests pass and a 45-minute file comes back as correctly offset chunks.
+
+### Phase 2: Intake (`01_intake`)
+Three entry points that all lead to the same processing workflow:
+1. A new file in the Google Drive folder `ActionLoop Inbox`
+2. A Telegram voice note or audio file sent to the bot
+3. An n8n Form Trigger: upload a file, plus optional meeting title, date and attendee emails
+- **Done when:** each entry point starts `02` with a normalised payload (file, title, date, attendees, source).
+
+### Phase 3: Transcribe and extract (`02_transcribe_extract`)
+- media-prep → Groq Whisper per chunk → merge the chunks with timestamp offsets → extraction prompt (`prompts/extract_actions.md`) → validate → check quotes.
+- Save the full transcript as a `.txt` file in Drive next to the recording.
+- **Done when:** the sample meetings produce valid JSON and the transcript file is saved.
+
+### Phase 4: Approval and actions (`03_approval_actions`)
+- Telegram sends: the summary, a numbered list of action items (owner, due date, priority, any unverified flag) and the decisions, with buttons **Approve / Edit / Reject** (use the send-and-wait approval feature).
+- **Edit:** Niket replies in plain language ("make #2 owner Rahul, due Monday, drop #4"). An LLM applies the changes using `prompts/apply_edits.md`, and the updated list goes back for approval again.
+- **Approve:** create the Notion Meeting page and Action Item pages; create a Gmail draft follow-up to the attendees (`prompts/followup_email.md`); create a Calendar event for the follow-up meeting if one is needed; reply on Telegram with links to everything.
+- **Reject:** log it and stop.
+- Append a row to the run log: run ID, source, audio minutes, item counts, approval result, total time, status.
+- **Done when:** one sample meeting goes all the way through to Notion, a Gmail draft and a Calendar event.
+
+### Phase 5: Daily digest and error handling
+- `04_daily_digest`: every day at 9:00 IST, query Notion for action items that are overdue or due today and not done, then send a grouped Telegram message.
+- `99_error_handler`: set it as the error workflow for all the others. It sends a Telegram alert with the workflow name, the failing node, the error and the run ID.
+- **Done when:** the digest runs on demand and a forced error triggers an alert.
+
+### Phase 6: Samples and evaluation
+- `samples/`: write 5 realistic scripted meetings (Indian startup context, 5–20 minutes, 3–5 speakers, some deadlines in Hinglish phrasing) and generate the audio with a free TTS such as edge-tts, using a different voice for each speaker.
+- `eval/`: an expected-output JSON for each script and `score.py`, which measures action-item precision and recall (fuzzy task matching), owner accuracy and due-date accuracy. Record the results in `eval/results.md`.
+- **Done when:** the eval runs with one command and the results table is in the README.
+
+### Phase 7: Portfolio polish
+- README: the problem, an architecture diagram (Mermaid), screenshots of each workflow, the Telegram approval and the Notion board, the eval results, the setup steps, known limitations (no speaker diarisation, Groq free-tier limits) and next steps.
+- A 60–90 second demo GIF or video in `docs/`.
+- **Done when:** someone could clone the repo and run it from the README alone.
+
+## Known limitations to state honestly
+- Whisper does not separate speakers, so owners are inferred from names mentioned in the conversation.
+- Groq's free tier has rate and file-size limits, which is why media-prep chunks the audio.
+- Runs locally; it is not hosted.

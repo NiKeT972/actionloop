@@ -1,0 +1,43 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - TZ=Asia/Kolkata
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+      - MEDIA_PREP_URL=http://media-prep:8000
+      - GROQ_LLM_MODEL=${GROQ_LLM_MODEL}
+      - GROQ_WHISPER_MODEL=${GROQ_WHISPER_MODEL}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - media-prep
+
+  media-prep:
+    build: ./services/media-prep
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - media_data:/data
+
+  # Public HTTPS URL so Telegram can reach your local n8n.
+  # Start with: docker compose --profile tunnel up -d tunnel
+  # then: docker compose logs tunnel  -> copy the https://*.trycloudflare.com URL into WEBHOOK_URL in .env
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://n8n:5678
+    depends_on:
+      - n8n
+
+volumes:
+  n8n_data:
+  media_data:
