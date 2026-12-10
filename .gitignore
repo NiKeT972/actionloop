@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+samples/*.mp3
+samples/*.wav
+!samples/demo_*.mp3
+eval/runs/
