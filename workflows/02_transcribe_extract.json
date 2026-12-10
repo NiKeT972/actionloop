@@ -1,0 +1,54 @@
+{
+  "id": "ActionLoop02Trsc",
+  "name": "02 Transcribe & Extract",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "331d482f-62db-5a41-8a5e-557028ca3f2b",
+      "name": "From 01 Intake",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase 3 replaces this: media-prep -> Whisper -> extraction.\n// For now, confirm the intake payload arrived intact.\nreturn $input.all().map((item) => ({\n  json: {\n    ...item.json,\n    received_by_02: true,\n    has_file: Boolean(item.binary?.file),\n    file_bytes_seen: item.binary?.file?.fileSize || null,\n  },\n  binary: item.binary,\n}));\n"
+      },
+      "id": "81c073e8-2db5-5a86-bed8-5798b63e1966",
+      "name": "Check payload (Phase 3 placeholder)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From 01 Intake": {
+      "main": [
+        [
+          {
+            "node": "Check payload (Phase 3 placeholder)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}

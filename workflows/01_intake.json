@@ -1,0 +1,493 @@
+{
+  "id": "ActionLoop01Intk",
+  "name": "01 Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "d6b5ce77-bdc7-5983-9f64-1913c9bfd513",
+      "name": "Telegram: voice or audio",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1b05d3bd-2e45-5996-9425-96dba782a85e",
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only messages from the owner's chat and find the audio/video in them.\nconst owner = String($env.TELEGRAM_CHAT_ID || '').trim();\nconst MEDIA_EXT = /\\.(mp3|m4a|wav|ogg|oga|opus|webm|mp4|mov|mkv|aac|flac)$/i;\nconst MAX_BYTES = 20 * 1024 * 1024; // Telegram bots can only download files up to 20 MB\n\nconst out = [];\nfor (const item of $input.all()) {\n  const m = item.json.message || {};\n  const chatId = String(m.chat?.id ?? '');\n  if (owner && chatId !== owner) continue; // ignore anyone else who messages the bot\n\n  const media = m.voice || m.audio || m.video || m.video_note || m.document || null;\n  const base = {\n    chat_id: chatId,\n    message_id: m.message_id,\n    message_date: m.date,\n    caption: (m.caption || '').trim(),\n    text: (m.text || '').trim(),\n  };\n  if (!media) {\n    out.push({ json: { ...base, has_file: false, reason: 'no_media' } });\n    continue;\n  }\n\n  const fileName = media.file_name\n    || (m.voice ? `voice_${m.message_id}.ogg` : m.video_note ? `video_note_${m.message_id}.mp4` : `telegram_${m.message_id}`);\n  const mime = media.mime_type || (m.voice ? 'audio/ogg' : m.video_note ? 'video/mp4' : '');\n  const isMedia = /^(audio|video)\\//.test(mime) || MEDIA_EXT.test(fileName);\n  const tooBig = (media.file_size || 0) > MAX_BYTES;\n\n  out.push({ json: {\n    ...base,\n    has_file: isMedia && !tooBig,\n    reason: !isMedia ? 'not_audio' : tooBig ? 'too_big' : '',\n    file_id: media.file_id,\n    file_name: fileName,\n    mime_type: mime,\n    file_size: media.file_size || null,\n    kind: m.voice ? 'voice' : m.audio ? 'audio' : m.video ? 'video' : m.video_note ? 'video_note' : 'document',\n  } });\n}\nreturn out;\n"
+      },
+      "id": "1687de68-6935-5a1c-9b65-22e0d8e8f7d2",
+      "name": "Pick Telegram media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1d82d730-16d7-5fde-b0f9-e07ddd3c4f15",
+              "leftValue": "={{ $json.has_file }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "45680f98-efd9-5314-9e94-7d7a45c93871",
+      "name": "Has audio file?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.file_id }}",
+        "download": true,
+        "additionalFields": {
+          "mimeType": "={{ $json.mime_type }}"
+        }
+      },
+      "id": "aa869330-8af8-5878-a05a-e4a28ebfd055",
+      "name": "Download from Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        -80
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.reason === 'too_big' ? 'That file is over 20 MB, which is the most a Telegram bot can download. Upload it to the ActionLoop form or the \"ActionLoop Inbox\" Drive folder instead.' : 'Send me a voice note or an audio/video file of the meeting and I will process it. Add a caption to set the meeting title.' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "56041f3f-9553-51d5-a670-5fb54393ba6a",
+      "name": "Reply: send audio",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        100
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Combine the downloaded file with the message details picked earlier.\nconst meta = $('Pick Telegram media').item.json;\nreturn {\n  json: {\n    source: 'telegram',\n    title: meta.caption || (meta.kind === 'voice' ? '' : ''),\n    date: meta.message_date,           // unix seconds, converted to IST in Normalise\n    attendees_raw: '',\n    file_name: meta.file_name,\n    mime_type: meta.mime_type,\n    source_ref: { chat_id: meta.chat_id, message_id: meta.message_id, kind: meta.kind },\n  },\n  binary: $input.item.binary,\n};\n"
+      },
+      "id": "08b66486-f637-54fa-aba8-a36953d174db",
+      "name": "Tag Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "c8c4acef-7d6e-574a-9897-2f033a01f9f4",
+      "name": "Drive: new file in ActionLoop Inbox",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only audio/video files dropped into the inbox folder.\nconst MEDIA_EXT = /\\.(mp3|m4a|wav|ogg|oga|opus|webm|mp4|mov|mkv|aac|flac)$/i;\nreturn $input.all().filter(({ json }) =>\n  /^(audio|video)\\//.test(json.mimeType || '') || MEDIA_EXT.test(json.name || '')\n);\n"
+      },
+      "id": "a300de98-58af-5df8-8e06-165282d41889",
+      "name": "Only audio or video",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {}
+      },
+      "id": "dcb4d1ec-e707-59fc-a6b9-c3d0faef801c",
+      "name": "Download from Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Combine the downloaded file with its Drive metadata.\nconst meta = $('Only audio or video').item.json;\nreturn {\n  json: {\n    source: 'drive',\n    title: '',\n    date: meta.createdTime || '',\n    attendees_raw: '',\n    file_name: meta.name,\n    mime_type: meta.mimeType,\n    source_ref: {\n      file_id: meta.id,\n      web_view_link: meta.webViewLink || `https://drive.google.com/file/d/${meta.id}/view`,\n      parent_ids: meta.parents || [],\n    },\n  },\n  binary: $input.item.binary,\n};\n"
+      },
+      "id": "2173b48b-898c-587e-99de-2f3024927127",
+      "name": "Tag Drive",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "formTitle": "ActionLoop: new meeting",
+        "formDescription": "Upload a meeting recording (audio or video). It will be transcribed, and the action items will be sent to Telegram for approval.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Recording",
+              "fieldName": "recording",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".mp3,.m4a,.wav,.ogg,.oga,.opus,.webm,.mp4,.mov,.mkv,.aac,.flac",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Meeting title",
+              "fieldName": "title",
+              "placeholder": "e.g. Weekly product sync"
+            },
+            {
+              "fieldLabel": "Meeting date",
+              "fieldName": "date",
+              "fieldType": "date"
+            },
+            {
+              "fieldLabel": "Attendee emails",
+              "fieldName": "attendees",
+              "fieldType": "textarea",
+              "placeholder": "One per line or comma-separated"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "path": "actionloop",
+          "appendAttribution": false,
+          "buttonLabel": "Process meeting",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Got it. You'll get the summary and action items on Telegram for approval."
+            }
+          }
+        }
+      },
+      "id": "f7a7f89c-3e8e-545b-b874-12c82bfa2859",
+      "name": "Form: upload recording",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        560
+      ],
+      "webhookId": "dd53c2a3-aa10-54d4-8f65-83bc2773b7ed"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Map the form answers (by field name or label) to the common shape.\nconst j = $input.item.json;\nconst pick = (...keys) => {\n  for (const k of keys) if (j[k] !== undefined && j[k] !== null && j[k] !== '') return j[k];\n  return '';\n};\nconst fileInfo = pick('recording', 'Recording');\nreturn {\n  json: {\n    source: 'form',\n    title: String(pick('title', 'Meeting title')).trim(),\n    date: String(pick('date', 'Meeting date')).trim(),\n    attendees_raw: String(pick('attendees', 'Attendee emails')),\n    file_name: fileInfo?.filename || '',\n    mime_type: fileInfo?.mimetype || '',\n    source_ref: { submitted_at: j.submittedAt, submitted_by: j.user?.email || null },\n  },\n  binary: $input.item.binary,\n};\n"
+      },
+      "id": "d0c29738-5fb7-588f-8ad2-12109f5e0308",
+      "name": "Tag Form",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One payload shape for every entry point:\n// { run_id, source, title, date (YYYY-MM-DD, IST), attendees[{name,email}], file_name, mime_type,\n//   file_size_bytes, source_ref, received_at } + binary.file\nconst TZ = 'Asia/Kolkata';\nconst istDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);\nconst EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi;\n\nfunction toDate(value) {\n  if (value === undefined || value === null || value === '') return istDate(new Date());\n  if (typeof value === 'number' || /^\\d{9,11}$/.test(String(value))) return istDate(new Date(Number(value) * 1000));\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) return String(value);\n  const d = new Date(value);\n  return isNaN(d) ? istDate(new Date()) : istDate(d);\n}\n\n// n8n stores binary sizes as text such as \"29.3 kB\" or \"1.2 MB\"\nfunction toBytes(size) {\n  if (typeof size === 'number') return size;\n  const m = String(size || '').match(/([\\d.]+)\\s*(B|kB|KB|MB|GB)?/);\n  if (!m) return null;\n  const mult = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9 }[m[2] || 'B'];\n  return Math.round(parseFloat(m[1]) * mult);\n}\n\nfunction titleFromFile(name) {\n  const stem = String(name || '').replace(/\\.[^.]+$/, '');\n  if (!stem || /^(voice|video_note|telegram)_\\d+$/.test(stem)) return '';\n  return stem.replace(/[_\\-]+/g, ' ').replace(/\\s+/g, ' ').trim();\n}\n\nreturn $input.all().map((item, i) => {\n  const j = item.json;\n  const binary = item.binary || {};\n  const key = Object.keys(binary)[0];\n  if (!key) throw new Error(`No recording attached (source: ${j.source})`);\n  const file = binary[key];\n\n  const date = toDate(j.date);\n  const fileName = j.file_name || file.fileName || 'recording';\n  const emails = [...new Set((String(j.attendees_raw || '').match(EMAIL) || []).map((e) => e.toLowerCase()))];\n  const title = j.title || titleFromFile(fileName) || `Meeting ${date}`;\n  const runId = `${date.replace(/-/g, '')}-${j.source}-${$execution.id}${i ? '-' + i : ''}`;\n\n  return {\n    json: {\n      run_id: runId,\n      source: j.source,\n      title,\n      date,\n      attendees: emails.map((email) => ({ name: null, email })),\n      file_name: fileName,\n      mime_type: j.mime_type || file.mimeType || 'application/octet-stream',\n      file_size_bytes: toBytes(file.fileSize),\n      source_ref: j.source_ref || {},\n      received_at: new Date().toISOString(),\n    },\n    binary: { file: { ...file, fileName } },\n  };\n});\n"
+      },
+      "id": "3de87cdb-b3c1-5fe5-a02d-c012bea9775a",
+      "name": "Normalise payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ActionLoop02Trsc",
+          "cachedResultName": "02 Transcribe & Extract"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "2f5d2bff-c992-5d87-b734-a8249bc1d2f2",
+      "name": "Run 02 Transcribe & Extract",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1340,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=📥 Got it: {{ $json.title }} ({{ $json.date }})\nSource: {{ $json.source }} · run {{ $json.run_id }}\nTranscribing and extracting action items next.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "174d5a69-3c18-574a-8fff-52f77f174070",
+      "name": "Acknowledge on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram: voice or audio": {
+      "main": [
+        [
+          {
+            "node": "Pick Telegram media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Telegram media": {
+      "main": [
+        [
+          {
+            "node": "Has audio file?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has audio file?": {
+      "main": [
+        [
+          {
+            "node": "Download from Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: send audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download from Telegram": {
+      "main": [
+        [
+          {
+            "node": "Tag Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Telegram": {
+      "main": [
+        [
+          {
+            "node": "Normalise payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: new file in ActionLoop Inbox": {
+      "main": [
+        [
+          {
+            "node": "Only audio or video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only audio or video": {
+      "main": [
+        [
+          {
+            "node": "Download from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download from Drive": {
+      "main": [
+        [
+          {
+            "node": "Tag Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Drive": {
+      "main": [
+        [
+          {
+            "node": "Normalise payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form: upload recording": {
+      "main": [
+        [
+          {
+            "node": "Tag Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Form": {
+      "main": [
+        [
+          {
+            "node": "Normalise payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise payload": {
+      "main": [
+        [
+          {
+            "node": "Run 02 Transcribe & Extract",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Acknowledge on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}

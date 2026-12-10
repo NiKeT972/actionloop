@@ -4,7 +4,7 @@
 
 ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
 
-> Status: Phases 0–1 done (infrastructure + media-prep service). Workflows in progress.
+> Status: Phases 0–1 done (infrastructure + media-prep service). Phase 2 (intake) in progress: form and Telegram entry points tested end to end; Drive entry point built, waiting for the Google login.
 
 ## Architecture
 
@@ -64,7 +64,40 @@ Also: message @userinfobot on Telegram to get your chat id and put it in `.env` 
 - Create a Google Drive folder called `ActionLoop Inbox`.
 
 ### 6. Import the workflows
-n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings.
+n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings. Or from the command line (with n8n's Node on `PATH`; import `02` before `01`, because `01` calls it):
+```powershell
+n8n import:workflow --input=workflows\02_transcribe_extract.json
+n8n import:workflow --input=workflows\01_intake.json
+```
+After editing a workflow in the UI, run `python scripts/export_workflows.py` to save it back to `workflows/`. It strips owner details and timestamps, and refuses to write if it spots anything that looks like a secret.
+
+## Intake (`01_intake`)
+Three entry points produce the same payload and start `02_transcribe_extract` (without waiting for it), then send a "📥 Got it" message on Telegram.
+
+| Entry point | How to use it | Needs |
+|---|---|---|
+| **Form** | Open `http://localhost:5678/form/actionloop` (login required), upload the recording, optionally add title, date and attendee emails | nothing extra |
+| **Telegram** | Send the bot a voice note, audio or video file (max 20 MB, a Telegram bot limit). A caption becomes the meeting title. Messages from any chat other than `TELEGRAM_CHAT_ID` are ignored. | the tunnel (`WEBHOOK_URL`) |
+| **Google Drive** | Drop an audio/video file into the `ActionLoop Inbox` folder (checked every minute) | `ActionLoop Google` credential; pick the folder in the trigger |
+
+The Drive trigger ships **disabled** so the workflow can be activated before the Google login exists; enable it in the editor once the `ActionLoop Google` credential is set up and the folder is picked. The Telegram trigger only activates while the tunnel is running and `WEBHOOK_URL` points at it.
+
+Payload passed to `02` (binary recording under `file`):
+```json
+{
+  "run_id": "20261210-form-1",
+  "source": "form | telegram | drive",
+  "title": "Weekly product sync",
+  "date": "2026-12-10",
+  "attendees": [{"name": null, "email": "rahul@example.com"}],
+  "file_name": "sync.m4a",
+  "mime_type": "audio/mp4",
+  "file_size_bytes": 1200000,
+  "source_ref": {"chat_id": "...", "message_id": 5},
+  "received_at": "2026-12-10T21:26:25.438Z"
+}
+```
+Defaults: title from the caption or file name, otherwise `Meeting <date>`; date is the message, upload or form date in IST.
 
 ## Run without Docker (Windows)
 n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.
@@ -122,6 +155,7 @@ python -m pytest -q
 ## Repo layout
 ```
 scripts/             start-local.ps1: native Windows start (no Docker)
+scripts/export_workflows.py  clean export of n8n workflows into workflows/
 docker-compose.yml   optional Docker alternative: n8n + media-prep + tunnel
 services/media-prep  FastAPI + ffmpeg chunking service
 workflows/           exported n8n workflows
