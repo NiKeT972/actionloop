@@ -1,0 +1,88 @@
+{
+  "id": "ActionLoop99Errh",
+  "name": "99 Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4000752f-3063-5b74-91e1-ca473c200567",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format the failure for Telegram.\nconst e = $input.first().json;\nconst ex = e.execution || {};\nconst err = ex.error || e.trigger?.error || {};\nconst node = ex.lastNodeExecuted || err.node?.name || 'unknown node';\nconst message = String(err.message || err.description || 'no message').slice(0, 800);\nconst lines = [\n  `🚨 ActionLoop error`,\n  `Workflow: ${e.workflow?.name || 'unknown'}`,\n  `Node: ${node}`,\n  `Error: ${message}`,\n  `Run: execution ${ex.id ?? 'n/a'} (${ex.mode || 'trigger'})`,\n];\nif (err.description && err.description !== err.message) lines.push(`Details: ${String(err.description).slice(0, 400)}`);\nif (ex.url) lines.push(`Open: ${ex.url}`);\nreturn [{ json: { text: lines.join('\\n') } }];\n"
+      },
+      "id": "db7331cc-72c0-556e-9ce5-1a3c77e0e575",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "679329da-4517-52f3-a726-8e07fc6b4ec9",
+      "name": "Telegram: alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Telegram: alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}
