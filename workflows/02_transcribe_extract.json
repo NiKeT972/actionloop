@@ -6,7 +6,7 @@
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "331d482f-62db-5a41-8a5e-557028ca3f2b",
+      "id": "0b16d58e-ebea-59b3-b7e5-91ee4dda22a7",
       "name": "From 01 Intake",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -17,15 +17,604 @@
     },
     {
       "parameters": {
-        "jsCode": "// Phase 3 replaces this: media-prep -> Whisper -> extraction.\n// For now, confirm the intake payload arrived intact.\nreturn $input.all().map((item) => ({\n  json: {\n    ...item.json,\n    received_by_02: true,\n    has_file: Boolean(item.binary?.file),\n    file_bytes_seen: item.binary?.file?.fileSize || null,\n  },\n  binary: item.binary,\n}));\n"
+        "jsCode": "// Keep the intake payload and note when processing started.\nreturn $input.all().map((item) => ({\n  json: { ...item.json, started_at: new Date().toISOString() },\n  binary: item.binary,\n}));\n"
       },
-      "id": "81c073e8-2db5-5a86-bed8-5798b63e1966",
-      "name": "Check payload (Phase 3 placeholder)",
+      "id": "da01d1c7-1b39-5c0a-af3c-347a147b937d",
+      "name": "Start run",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        200,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.MEDIA_PREP_URL }}/prepare",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "cb9fc866-5a63-5e3e-96df-19a0ec9a27c4",
+      "name": "media-prep: chunk audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// media-prep returned the chunk list; emit one item per chunk.\nconst prep = $input.first().json;\nif (!prep.chunks?.length) throw new Error('media-prep returned no audio chunks (is there an audio track?)');\nreturn prep.chunks.map((c) => ({\n  json: {\n    job_id: prep.job_id,\n    total_minutes: prep.total_minutes,\n    chunk_count: prep.chunk_count,\n    index: c.index,\n    start_offset_sec: c.start_offset_sec,\n    download_path: c.download_path,\n  },\n}));\n"
+      },
+      "id": "16c35798-70f0-5145-b472-c1fa06fe8091",
+      "name": "One item per chunk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.MEDIA_PREP_URL }}{{ $json.download_path }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "chunk"
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "ef2e8d6f-31ea-58eb-a09a-0c1b21f472ad",
+      "name": "Download chunk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/audio/transcriptions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "chunk"
+            },
+            {
+              "name": "model",
+              "value": "={{ $env.GROQ_WHISPER_MODEL }}"
+            },
+            {
+              "name": "response_format",
+              "value": "verbose_json"
+            },
+            {
+              "name": "temperature",
+              "value": "0"
+            },
+            {
+              "name": "language",
+              "value": "={{ $env.GROQ_WHISPER_LANGUAGE || 'en' }}"
+            },
+            {
+              "name": "prompt",
+              "value": "={{ ('Meeting: ' + $('Start run').first().json.title + '. Indian startup team, English with some Hindi.').slice(0, 400) }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "id": "b0159a31-1267-55b9-90b2-0eb68b3482d6",
+      "name": "Whisper: transcribe chunk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o87X8lP8XMbd0dKb",
+          "name": "Groq API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Stitch the per-chunk Whisper results back together, shifting timestamps by each chunk's offset.\nconst chunks = $('One item per chunk').all().map((i) => i.json);\nconst results = $input.all().map((i) => i.json);\nconst pad = (n) => String(Math.floor(n)).padStart(2, '0');\nconst stamp = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:` : '') + `${pad((s % 3600) / 60)}:${pad(s % 60)}`;\n\nconst segments = [];\nresults.forEach((r, i) => {\n  const offset = chunks[i]?.start_offset_sec || 0;\n  for (const seg of r.segments || [{ start: 0, end: 0, text: r.text || '' }]) {\n    const text = String(seg.text || '').trim();\n    if (!text) continue;\n    segments.push({ start: +(seg.start + offset).toFixed(2), end: +(seg.end + offset).toFixed(2), text });\n  }\n});\nsegments.sort((a, b) => a.start - b.start);\n\nconst timestamped = segments.map((s) => `[${stamp(s.start)}] ${s.text}`).join('\\n');\nconst plain = segments.map((s) => s.text).join(' ');\nconst payload = $('Start run').first().json;\nif (!plain.trim()) throw new Error('Whisper returned an empty transcript (silent or unsupported audio)');\n\nreturn [{\n  json: {\n    ...payload,\n    job_id: chunks[0]?.job_id,\n    audio_minutes: chunks[0]?.total_minutes ?? null,\n    chunk_count: chunks.length,\n    transcript_timestamped: timestamped,\n    transcript_plain: plain,\n    transcript_chars: plain.length,\n    transcript_est_tokens: Math.ceil(timestamped.length / 4),\n    segment_count: segments.length,\n  },\n}];\n"
+      },
+      "id": "d5e5dd7a-a12a-52d5-819a-6e1ed01ae660",
+      "name": "Merge transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turn the transcript into a .txt file and decide where it goes in Drive:\n// next to the recording for Drive uploads, otherwise in the ActionLoop Archive folder.\nconst j = $input.first().json;\nconst header = [\n  `Meeting: ${j.title}`,\n  `Date: ${j.date}`,\n  `Source: ${j.source} (${j.file_name})`,\n  `Run: ${j.run_id}`,\n  `Audio: ${j.audio_minutes} min, ${j.chunk_count} chunk(s), transcribed with ${$env.GROQ_WHISPER_MODEL}`,\n  '',\n].join('\\n');\nconst inDrive = j.source === 'drive' && (j.source_ref?.parent_ids || []).length > 0;\nconst folderId = inDrive ? j.source_ref.parent_ids[0] : ($env.DRIVE_ARCHIVE_FOLDER_ID || '').trim();\nif (!folderId) throw new Error('Set DRIVE_ARCHIVE_FOLDER_ID in .env (the \"ActionLoop Archive\" Drive folder) and restart n8n');\nconst stem = j.file_name.replace(/\\.[^.]+$/, '');\nconst binary = await this.helpers.prepareBinaryData(\n  Buffer.from(header + j.transcript_timestamped + '\\n', 'utf8'),\n  `${stem} - transcript.txt`,\n  'text/plain',\n);\nreturn [{ json: { folder_id: folderId, recording_in_drive: inDrive, file_name: binary.fileName }, binary: { transcript: binary } }];\n"
+      },
+      "id": "990067b0-bee5-5b23-a0b1-144aee9a9d4b",
+      "name": "Transcript file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "transcript",
+        "name": "={{ $json.file_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.folder_id }}"
+        },
+        "options": {}
+      },
+      "id": "5dae862c-71b6-570e-aaeb-79e6bac61965",
+      "name": "Upload transcript",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1600,
+        0
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "3W9mjSPAqHmoE0Lm",
+          "name": "Google Drive account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "49cc631f-a589-5fb1-8cad-2eaa041a218a",
+              "leftValue": "={{ $('Transcript file').first().json.recording_in_drive }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8f386fed-b343-55cf-82c7-3da723dd4c54",
+      "name": "Recording already in Drive?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Upload the original recording too, so later steps can link to it.\nconst start = $('Start run').first();\nreturn [{ json: { folder_id: $('Transcript file').first().json.folder_id, file_name: start.json.file_name },\n          binary: { file: start.binary.file } }];\n"
+      },
+      "id": "a292405b-2ad6-58e5-b36c-9f8239751d18",
+      "name": "Attach recording",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "file",
+        "name": "={{ $json.file_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.folder_id }}"
+        },
+        "options": {}
+      },
+      "id": "49676b41-6396-5a7e-bfe9-92b06b5071c2",
+      "name": "Upload recording",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2200,
+        120
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "3W9mjSPAqHmoE0Lm",
+          "name": "Google Drive account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "ffc29842-eb26-58f0-94f0-c494b9592648",
+      "name": "Files saved",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "={{ $env.MEDIA_PREP_URL }}/jobs/{{ $('Merge transcript').first().json.job_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "30cf801c-347c-53b1-a457-c6417138996c",
+      "name": "media-prep: delete job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2600,
+        0
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the Groq chat request(s). Long transcripts (> ~12k tokens) are split and extracted per part.\nconst SYSTEM_PROMPT = \"# System prompt: action extraction\\n\\nYou are a precise meeting analyst. You read a meeting transcript and return ONLY a JSON object, no prose and no markdown fences.\\n\\nContext you are given:\\n- `meeting_date` (YYYY-MM-DD, IST). Use it to resolve relative deadlines: \\\"by Friday\\\" means the first Friday after the meeting date; \\\"next week\\\" with no day means the Friday of next week; \\\"EOD\\\" means the meeting date; \\\"tomorrow\\\" / \\\"kal\\\" means meeting date + 1; \\\"next <weekday>\\\" (e.g. \\\"next Wednesday\\\") means the first such weekday in the calendar week (Mon–Sun) after the meeting's week. The same rules apply to `follow_up_meeting.proposed_datetime`.\\n- `calendar`: the meeting date and the next 14 days with their weekdays. Always look dates up in this list instead of calculating them.\\n- `known_attendees` (may be empty): names and emails supplied by the user. Prefer these spellings.\\n- `transcript`: Whisper output with [mm:ss] timestamps. It has no speaker labels.\\n\\nRules:\\n1. An action item is a concrete task someone agreed or was asked to do. Do not include general discussion, wishes, or things already done.\\n2. `task` starts with a verb and is under 15 words.\\n3. `owner` is the person named or clearly implied (\\\"I'll do it\\\" right after \\\"Rahul, can you…\\\" means Rahul). There are no speaker labels, so a line that answers a question addressed to someone (\\\"Arjun, when…?\\\") was most likely said by that person. If unclear, use null. Never invent names. A name that appears only once, at the very start of a line, and is never addressed or answered is probably a transcription error: ignore it.\\n   Only treat a word as a person's name if someone is addressed by it, introduces themselves with it, or it is in `known_attendees`. Transcription can add stray words at the start of a line; ignore them. `attendees` lists only real people found this way.\\n4. `due_date` is null if no deadline was said. Never guess one.\\n5. `priority`: high if the meeting called it urgent, blocking, or tied to a client or deadline within 3 days; low if explicitly optional; otherwise medium.\\n6. `source_quote` must be copied word for word from the transcript (8–30 words) and must support the item.\\n7. A decision is something the group agreed on. Include its `source_quote` the same way.\\n8. Merge duplicates: if the same task comes up twice, list it once with the clearest details.\\n9. Speakers may mix Hindi and English (Hinglish). Translate tasks into clear English, but keep `source_quote` exactly as transcribed.\\n10. `follow_up_meeting.needed` is true only if a next meeting was actually proposed. `proposed_datetime` is ISO 8601 with the +05:30 offset (e.g. \\\"2026-12-16T11:00:00+05:30\\\"), or null if no time was said.\\n11. `summary` is 5–8 full sentences: the purpose of the meeting, the main topics, what was decided, and what happens next.\\n\\nReturn exactly this shape:\\n{\\n  \\\"meeting_title\\\": string,\\n  \\\"meeting_date\\\": \\\"YYYY-MM-DD\\\",\\n  \\\"attendees\\\": [{\\\"name\\\": string, \\\"email\\\": string|null}],\\n  \\\"summary\\\": string,\\n  \\\"decisions\\\": [{\\\"decision\\\": string, \\\"source_quote\\\": string}],\\n  \\\"action_items\\\": [{\\\"task\\\": string, \\\"owner\\\": string|null, \\\"due_date\\\": \\\"YYYY-MM-DD\\\"|null, \\\"priority\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"source_quote\\\": string}],\\n  \\\"open_questions\\\": [string],\\n  \\\"follow_up_meeting\\\": {\\\"needed\\\": boolean, \\\"proposed_datetime\\\": string|null, \\\"agenda\\\": string|null}\\n}\\n\\nIf `meeting_title` was not supplied, write a short descriptive one (under 8 words).\";\nconst SCHEMA = {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"meeting_title\", \"meeting_date\", \"attendees\", \"summary\", \"decisions\", \"action_items\", \"open_questions\", \"follow_up_meeting\"], \"properties\": {\"meeting_title\": {\"type\": \"string\"}, \"meeting_date\": {\"type\": \"string\"}, \"attendees\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"name\", \"email\"], \"properties\": {\"name\": {\"type\": \"string\"}, \"email\": {\"type\": [\"string\", \"null\"]}}}}, \"summary\": {\"type\": \"string\"}, \"decisions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"decision\", \"source_quote\"], \"properties\": {\"decision\": {\"type\": \"string\"}, \"source_quote\": {\"type\": \"string\"}}}}, \"action_items\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"task\", \"owner\", \"due_date\", \"priority\", \"source_quote\"], \"properties\": {\"task\": {\"type\": \"string\"}, \"owner\": {\"type\": [\"string\", \"null\"]}, \"due_date\": {\"type\": [\"string\", \"null\"]}, \"priority\": {\"type\": \"string\", \"enum\": [\"high\", \"medium\", \"low\"]}, \"source_quote\": {\"type\": \"string\"}}}}, \"open_questions\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"follow_up_meeting\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"needed\", \"proposed_datetime\", \"agenda\"], \"properties\": {\"needed\": {\"type\": \"boolean\"}, \"proposed_datetime\": {\"type\": [\"string\", \"null\"]}, \"agenda\": {\"type\": [\"string\", \"null\"]}}}}};\nconst MAX_TOKENS_PER_PART = 12000;\n\nconst t = $('Merge transcript').first().json;\nconst transcriptUpload = $('Upload transcript').first().json;\nconst recordingId = t.source === 'drive' ? t.source_ref?.file_id : $('Upload recording').isExecuted ? $('Upload recording').first().json.id : null;\nconst link = (id) => (id ? `https://drive.google.com/file/d/${id}/view` : null);\nconst autoTitle = /^Meeting \\d{4}-\\d{2}-\\d{2}$/.test(t.title);\n\nconst lines = t.transcript_timestamped.split('\\n');\nconst parts = [];\nlet current = [];\nlet size = 0;\nfor (const line of lines) {\n  const tokens = Math.ceil(line.length / 4);\n  if (size + tokens > MAX_TOKENS_PER_PART && current.length) { parts.push(current.join('\\n')); current = []; size = 0; }\n  current.push(line); size += tokens;\n}\nif (current.length) parts.push(current.join('\\n'));\n\n// A 15-day calendar so the model looks dates up instead of computing weekdays.\nconst DAY = 86400000;\nconst base = Date.parse(t.date + 'T12:00:00+05:30');\nconst calendar = Array.from({ length: 15 }, (_, k) => {\n  const d = new Date(base + k * DAY);\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);\n  const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(d);\n  return `${wd} ${iso}${k === 0 ? ' (meeting day)' : k === 1 ? ' (tomorrow)' : ''}`;\n}).join(', ');\n\nconst context = (i) => ({\n  meeting_date: t.date,\n  meeting_title: autoTitle ? null : t.title,\n  known_attendees: t.attendees || [],\n  part: parts.length > 1 ? `${i + 1} of ${parts.length}` : undefined,\n});\n\nreturn parts.map((part, i) => {\n  const ctx = context(i);\n  const user = [\n    `meeting_date: ${ctx.meeting_date}`,\n    `calendar: ${calendar}`,\n    `meeting_title: ${ctx.meeting_title ?? '(not supplied)'}`,\n    `known_attendees: ${JSON.stringify(ctx.known_attendees)}`,\n    ctx.part ? `This is part ${ctx.part} of a long meeting; extract only what is in this part.` : '',\n    '',\n    'transcript:',\n    part,\n  ].filter((l) => l !== '').join('\\n');\n  return {\n    json: {\n      part_index: i,\n      part_count: parts.length,\n      attempt: 1,\n      request_body: {\n        model: $env.GROQ_LLM_MODEL,\n        temperature: 0.2,\n        max_completion_tokens: 8000,\n        response_format: { type: 'json_schema', json_schema: { name: 'meeting_extraction', strict: true, schema: SCHEMA } },\n        messages: [\n          { role: 'system', content: SYSTEM_PROMPT },\n          { role: 'user', content: user },\n        ],\n      },\n      run: {\n        run_id: t.run_id, source: t.source, title: t.title, auto_title: autoTitle, date: t.date,\n        attendees: t.attendees || [], started_at: t.started_at, audio_minutes: t.audio_minutes,\n        chunk_count: t.chunk_count, job_id: t.job_id,\n        transcript_file_id: transcriptUpload.id, transcript_link: link(transcriptUpload.id),\n        recording_link: t.source === 'drive' ? (t.source_ref?.web_view_link || link(recordingId)) : link(recordingId),\n        telegram: t.source === 'telegram' ? t.source_ref : null,\n      },\n    },\n  };\n});\n"
+      },
+      "id": "1cfd3db4-4a84-5edc-9645-8a0cbf9155a2",
+      "name": "Prepare extraction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "id": "d8c04d08-5bfc-51d7-94a3-762e678cea41",
+      "name": "LLM: extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        200,
+        460
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o87X8lP8XMbd0dKb",
+          "name": "Groq API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the model output and check it against the ActionLoop data contract.\nconst SOURCE_NODE = 'Prepare extraction';\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst PRIORITIES = ['high', 'medium', 'low'];\n\nfunction check(o) {\n  const e = [];\n  const str = (v) => typeof v === 'string' && v.trim().length > 0;\n  const strOrNull = (v) => v === null || typeof v === 'string';\n  if (!o || typeof o !== 'object' || Array.isArray(o)) return ['top level must be a JSON object'];\n  if (!str(o.meeting_title)) e.push('meeting_title must be a non-empty string');\n  if (!DATE.test(o.meeting_date || '')) e.push('meeting_date must be YYYY-MM-DD');\n  if (!Array.isArray(o.attendees)) e.push('attendees must be an array');\n  else o.attendees.forEach((a, i) => {\n    if (!str(a?.name)) e.push(`attendees[${i}].name must be a non-empty string`);\n    if (!strOrNull(a?.email)) e.push(`attendees[${i}].email must be a string or null`);\n  });\n  if (!str(o.summary)) e.push('summary must be a non-empty string');\n  else {\n    const sentences = o.summary.split(/(?<=[.!?])\\s+/).filter((s) => s.trim()).length;\n    if (sentences < 3 || sentences > 10) e.push(`summary should be 5-8 sentences (got ${sentences})`);\n  }\n  if (!Array.isArray(o.decisions)) e.push('decisions must be an array');\n  else o.decisions.forEach((d, i) => {\n    if (!str(d?.decision)) e.push(`decisions[${i}].decision must be a non-empty string`);\n    if (!str(d?.source_quote)) e.push(`decisions[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.action_items)) e.push('action_items must be an array');\n  else o.action_items.forEach((a, i) => {\n    if (!str(a?.task)) e.push(`action_items[${i}].task must be a non-empty string`);\n    if (!strOrNull(a?.owner)) e.push(`action_items[${i}].owner must be a string or null`);\n    if (!(a?.due_date === null || DATE.test(a?.due_date || ''))) e.push(`action_items[${i}].due_date must be YYYY-MM-DD or null`);\n    if (!PRIORITIES.includes(a?.priority)) e.push(`action_items[${i}].priority must be high, medium or low`);\n    if (!str(a?.source_quote)) e.push(`action_items[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.open_questions) || o.open_questions.some((q) => typeof q !== 'string')) e.push('open_questions must be an array of strings');\n  const f = o.follow_up_meeting;\n  if (!f || typeof f.needed !== 'boolean') e.push('follow_up_meeting.needed must be a boolean');\n  else {\n    if (!strOrNull(f.proposed_datetime) || (f.proposed_datetime && isNaN(Date.parse(f.proposed_datetime)))) e.push('follow_up_meeting.proposed_datetime must be ISO 8601 or null');\n    if (!strOrNull(f.agenda)) e.push('follow_up_meeting.agenda must be a string or null');\n  }\n  return e;\n}\n\nreturn $input.all().map((item, i) => {\n  const req = $(SOURCE_NODE).all()[i].json;\n  const content = item.json.choices?.[0]?.message?.content ?? '';\n  let data = null;\n  let errors = [];\n  try {\n    data = JSON.parse(String(content).replace(/^```(?:json)?\\s*|\\s*```$/g, ''));\n    errors = check(data);\n  } catch (err) {\n    errors = [`output is not valid JSON: ${err.message}`];\n  }\n  return {\n    json: {\n      ...req,\n      valid: errors.length === 0,\n      errors,\n      data,\n      raw_content: content,\n      usage: item.json.usage || null,\n    },\n  };\n});\n"
+      },
+      "id": "3cb25d0a-7483-53b8-9cbb-46d8efb129e6",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "547a57ea-6e1c-5082-a5bf-1b41c4761147",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "92a98e88-52c4-5c80-9295-49a61b9b657f",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One retry: show the model its own output and the validation errors.\nreturn $input.all().map(({ json }) => {\n  const body = JSON.parse(JSON.stringify(json.request_body));\n  body.messages.push(\n    { role: 'assistant', content: String(json.raw_content || '').slice(0, 20000) },\n    { role: 'user', content: `That JSON failed validation:\\n- ${json.errors.join('\\n- ')}\\nReturn the corrected, complete JSON object only.` },\n  );\n  return { json: { ...json, attempt: 2, request_body: body, first_errors: json.errors } };\n});\n"
+      },
+      "id": "28714c14-f016-5915-b252-15c93a787c2f",
+      "name": "Build retry request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          },
+          "timeout": 300000
+        }
+      },
+      "id": "453ab051-9d75-5683-8d63-86d66163699c",
+      "name": "LLM: extract (retry)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        600
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o87X8lP8XMbd0dKb",
+          "name": "Groq API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the model output and check it against the ActionLoop data contract.\nconst SOURCE_NODE = 'Build retry request';\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst PRIORITIES = ['high', 'medium', 'low'];\n\nfunction check(o) {\n  const e = [];\n  const str = (v) => typeof v === 'string' && v.trim().length > 0;\n  const strOrNull = (v) => v === null || typeof v === 'string';\n  if (!o || typeof o !== 'object' || Array.isArray(o)) return ['top level must be a JSON object'];\n  if (!str(o.meeting_title)) e.push('meeting_title must be a non-empty string');\n  if (!DATE.test(o.meeting_date || '')) e.push('meeting_date must be YYYY-MM-DD');\n  if (!Array.isArray(o.attendees)) e.push('attendees must be an array');\n  else o.attendees.forEach((a, i) => {\n    if (!str(a?.name)) e.push(`attendees[${i}].name must be a non-empty string`);\n    if (!strOrNull(a?.email)) e.push(`attendees[${i}].email must be a string or null`);\n  });\n  if (!str(o.summary)) e.push('summary must be a non-empty string');\n  else {\n    const sentences = o.summary.split(/(?<=[.!?])\\s+/).filter((s) => s.trim()).length;\n    if (sentences < 3 || sentences > 10) e.push(`summary should be 5-8 sentences (got ${sentences})`);\n  }\n  if (!Array.isArray(o.decisions)) e.push('decisions must be an array');\n  else o.decisions.forEach((d, i) => {\n    if (!str(d?.decision)) e.push(`decisions[${i}].decision must be a non-empty string`);\n    if (!str(d?.source_quote)) e.push(`decisions[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.action_items)) e.push('action_items must be an array');\n  else o.action_items.forEach((a, i) => {\n    if (!str(a?.task)) e.push(`action_items[${i}].task must be a non-empty string`);\n    if (!strOrNull(a?.owner)) e.push(`action_items[${i}].owner must be a string or null`);\n    if (!(a?.due_date === null || DATE.test(a?.due_date || ''))) e.push(`action_items[${i}].due_date must be YYYY-MM-DD or null`);\n    if (!PRIORITIES.includes(a?.priority)) e.push(`action_items[${i}].priority must be high, medium or low`);\n    if (!str(a?.source_quote)) e.push(`action_items[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.open_questions) || o.open_questions.some((q) => typeof q !== 'string')) e.push('open_questions must be an array of strings');\n  const f = o.follow_up_meeting;\n  if (!f || typeof f.needed !== 'boolean') e.push('follow_up_meeting.needed must be a boolean');\n  else {\n    if (!strOrNull(f.proposed_datetime) || (f.proposed_datetime && isNaN(Date.parse(f.proposed_datetime)))) e.push('follow_up_meeting.proposed_datetime must be ISO 8601 or null');\n    if (!strOrNull(f.agenda)) e.push('follow_up_meeting.agenda must be a string or null');\n  }\n  return e;\n}\n\nreturn $input.all().map((item, i) => {\n  const req = $(SOURCE_NODE).all()[i].json;\n  const content = item.json.choices?.[0]?.message?.content ?? '';\n  let data = null;\n  let errors = [];\n  try {\n    data = JSON.parse(String(content).replace(/^```(?:json)?\\s*|\\s*```$/g, ''));\n    errors = check(data);\n  } catch (err) {\n    errors = [`output is not valid JSON: ${err.message}`];\n  }\n  return {\n    json: {\n      ...req,\n      valid: errors.length === 0,\n      errors,\n      data,\n      raw_content: content,\n      usage: item.json.usage || null,\n    },\n  };\n});\n"
+      },
+      "id": "01fca16d-3c81-5a86-8b35-653593918520",
+      "name": "Validate retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "84d83973-670c-565b-93ec-65ebbb8e04b2",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0109f03f-8166-5602-acc5-fad115df4c5a",
+      "name": "Valid after retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Extraction failed validation twice (run {{ $json.run.run_id }}): {{ $json.errors.join('; ') }}"
+      },
+      "id": "ca419acd-2098-5564-9384-758b4acca533",
+      "name": "Stop: extraction invalid",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "23cc4872-9ec0-5b68-ae2a-8981c44c2a8a",
+      "name": "Collect parts",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1600,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge the parts, drop duplicates, check every source_quote against the transcript,\n// and produce the final extraction for the approval step.\nconst parts = $input.all().map((i) => i.json).sort((a, b) => a.part_index - b.part_index);\nconst run = parts[0].run;\nconst transcript = $('Merge transcript').first().json.transcript_plain;\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript);\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n// ---- merge parts\nconst all = { attendees: [], decisions: [], action_items: [], open_questions: [], summaries: [], follow_ups: [], titles: [] };\nfor (const p of parts) {\n  const d = p.data;\n  all.titles.push(d.meeting_title);\n  all.summaries.push(d.summary);\n  all.attendees.push(...d.attendees);\n  all.decisions.push(...d.decisions);\n  all.action_items.push(...d.action_items);\n  all.open_questions.push(...d.open_questions);\n  if (d.follow_up_meeting?.needed) all.follow_ups.push(d.follow_up_meeting);\n}\n\nconst attendees = [];\nfor (const a of all.attendees) {\n  const hit = attendees.find((x) => norm(x.name) === norm(a.name));\n  if (!hit) attendees.push({ name: a.name, email: a.email || null });\n  else if (!hit.email && a.email) hit.email = a.email;\n}\nconst known = (run.attendees || []).map((a) => a.email).filter(Boolean);\nfor (const email of known) if (!attendees.some((a) => (a.email || '').toLowerCase() === email.toLowerCase())) attendees.push({ name: email.split('@')[0], email });\n\nconst sameOwner = (a, b) => !a.owner || !b.owner || norm(a.owner) === norm(b.owner);\nconst items = [];\nfor (const it of all.action_items) {\n  const dup = items.find((x) => sameOwner(x, it) && (jaccard(x.task, it.task) >= 0.6 || norm(x.source_quote) === norm(it.source_quote)));\n  if (!dup) { items.push({ ...it }); continue; }\n  dup.owner = dup.owner || it.owner;\n  dup.due_date = dup.due_date || it.due_date;\n  if (['high', 'medium', 'low'].indexOf(it.priority) < ['high', 'medium', 'low'].indexOf(dup.priority)) dup.priority = it.priority;\n}\nconst decisions = [];\nfor (const d of all.decisions) if (!decisions.some((x) => jaccard(x.decision, d.decision) >= 0.6)) decisions.push({ ...d });\nconst openQuestions = [...new Set(all.open_questions.map((q) => q.trim()).filter(Boolean))];\n\n// ---- verify quotes\nlet unverified = 0;\nfor (const x of [...items, ...decisions]) {\n  x.quote_score = quoteScore(x.source_quote);\n  x.verified = x.quote_score >= 0.85;\n  if (!x.verified) unverified++;\n}\n\nconst extraction = {\n  meeting_title: run.auto_title ? all.titles[0] : run.title,\n  meeting_date: run.date,\n  attendees,\n  summary: parts.length === 1 ? all.summaries[0] : all.summaries.join(' '),\n  decisions,\n  action_items: items,\n  open_questions: openQuestions,\n  follow_up_meeting: all.follow_ups[0] || { needed: false, proposed_datetime: null, agenda: null },\n};\n\nconst usage = parts.reduce((acc, p) => ({\n  prompt_tokens: acc.prompt_tokens + (p.usage?.prompt_tokens || 0),\n  completion_tokens: acc.completion_tokens + (p.usage?.completion_tokens || 0),\n}), { prompt_tokens: 0, completion_tokens: 0 });\n\nreturn [{\n  json: {\n    run_id: run.run_id,\n    source: run.source,\n    extraction,\n    checks: {\n      action_items: items.length,\n      decisions: decisions.length,\n      unverified_quotes: unverified,\n      parts: parts.length,\n      retried_parts: parts.filter((p) => p.attempt === 2).length,\n    },\n    links: { transcript: run.transcript_link, recording: run.recording_link },\n    meta: {\n      audio_minutes: run.audio_minutes,\n      chunk_count: run.chunk_count,\n      whisper_model: $env.GROQ_WHISPER_MODEL,\n      llm_model: $env.GROQ_LLM_MODEL,\n      llm_usage: usage,\n      started_at: run.started_at,\n      extracted_at: new Date().toISOString(),\n      seconds_so_far: Math.round((Date.now() - Date.parse(run.started_at)) / 1000),\n      telegram: run.telegram,\n    },\n  },\n}];\n"
+      },
+      "id": "7decd66e-d477-5c58-a313-c8ae890040d4",
+      "name": "Finalise and verify quotes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Phase 3 preview on Telegram (Phase 4 replaces this with Approve / Edit / Reject).\nconst r = $input.first().json;\nconst x = r.extraction;\nconst lines = [\n  `🧾 ${x.meeting_title} (${x.meeting_date})`,\n  '',\n  x.summary,\n  '',\n  `✅ Action items (${x.action_items.length}):`,\n  ...x.action_items.map((a, i) => `${i + 1}. ${a.task} | ${a.owner || 'no owner'} | ${a.due_date || 'no date'} | ${a.priority}${a.verified ? '' : ' | ⚠️ unverified'}`),\n];\nif (x.decisions.length) lines.push('', `📌 Decisions (${x.decisions.length}):`, ...x.decisions.map((d) => `• ${d.decision}${d.verified ? '' : ' (⚠️ unverified)'}`));\nif (x.open_questions.length) lines.push('', '❓ Open questions:', ...x.open_questions.map((q) => `• ${q}`));\nif (x.follow_up_meeting.needed) lines.push('', `📅 Follow-up: ${x.follow_up_meeting.proposed_datetime || 'time not set'}${x.follow_up_meeting.agenda ? ' – ' + x.follow_up_meeting.agenda : ''}`);\nlines.push('', `📝 Transcript: ${r.links.transcript}`, `⏱ ${r.meta.audio_minutes} min audio, ${r.meta.seconds_so_far}s to process · run ${r.run_id}`);\nlet text = lines.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { ...r, preview_text: text } }];\n"
+      },
+      "id": "a8bc526b-0f47-5b52-9780-4cfafcad0749",
+      "name": "Build preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.preview_text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "110aafb6-60dd-500f-bd6d-1614d96b90ae",
+      "name": "Telegram: extraction preview",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        460
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Output for the approval workflow (Phase 4).\nreturn [{ json: $('Finalise and verify quotes').first().json }];\n"
+      },
+      "id": "1319cec3-ddd7-5b56-9206-3468f785a272",
+      "name": "Extraction result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        460
       ]
     }
   ],
@@ -34,7 +623,303 @@
       "main": [
         [
           {
-            "node": "Check payload (Phase 3 placeholder)",
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "media-prep: chunk audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "media-prep: chunk audio": {
+      "main": [
+        [
+          {
+            "node": "One item per chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per chunk": {
+      "main": [
+        [
+          {
+            "node": "Download chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download chunk": {
+      "main": [
+        [
+          {
+            "node": "Whisper: transcribe chunk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Whisper: transcribe chunk": {
+      "main": [
+        [
+          {
+            "node": "Merge transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge transcript": {
+      "main": [
+        [
+          {
+            "node": "Transcript file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcript file": {
+      "main": [
+        [
+          {
+            "node": "Upload transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload transcript": {
+      "main": [
+        [
+          {
+            "node": "Recording already in Drive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recording already in Drive?": {
+      "main": [
+        [
+          {
+            "node": "Files saved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach recording": {
+      "main": [
+        [
+          {
+            "node": "Upload recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload recording": {
+      "main": [
+        [
+          {
+            "node": "Files saved",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Files saved": {
+      "main": [
+        [
+          {
+            "node": "media-prep: delete job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "media-prep: delete job": {
+      "main": [
+        [
+          {
+            "node": "Prepare extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare extraction": {
+      "main": [
+        [
+          {
+            "node": "LLM: extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: extract": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Collect parts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build retry request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build retry request": {
+      "main": [
+        [
+          {
+            "node": "LLM: extract (retry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: extract (retry)": {
+      "main": [
+        [
+          {
+            "node": "Validate retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate retry": {
+      "main": [
+        [
+          {
+            "node": "Valid after retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid after retry?": {
+      "main": [
+        [
+          {
+            "node": "Collect parts",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Stop: extraction invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect parts": {
+      "main": [
+        [
+          {
+            "node": "Finalise and verify quotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalise and verify quotes": {
+      "main": [
+        [
+          {
+            "node": "Build preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build preview": {
+      "main": [
+        [
+          {
+            "node": "Telegram: extraction preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: extraction preview": {
+      "main": [
+        [
+          {
+            "node": "Extraction result",
             "type": "main",
             "index": 0
           }

@@ -4,7 +4,7 @@
 
 ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
 
-> Status: Phases 0–2 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive). Phase 3 (transcription and extraction) next.
+> Status: Phases 0–3 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction). Phase 4 (Telegram approval and Notion / Gmail / Calendar actions) next.
 
 ## Architecture
 
@@ -62,6 +62,7 @@ Also: message @userinfobot on Telegram to get your chat id and put it in `.env` 
 ### 5. Notion and Drive
 - Create the two Notion databases in [`notion/schema.md`](notion/schema.md).
 - Create a Google Drive folder called `ActionLoop Inbox`.
+- Create a second folder called `ActionLoop Archive` (not inside the Inbox) and put its ID (the end of its URL) in `.env` as `DRIVE_ARCHIVE_FOLDER_ID`. Recordings from Telegram and the form, and their transcripts, are saved there.
 
 ### 6. Import the workflows
 n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings. Or from the command line (with n8n's Node on `PATH`; import `02` before `01`, because `01` calls it):
@@ -98,6 +99,31 @@ Payload passed to `02` (binary recording under `file`):
 }
 ```
 Defaults: title from the caption or file name, otherwise `Meeting <date>`; date is the message, upload or form date in IST.
+
+## Transcribe and extract (`02_transcribe_extract`)
+```
+intake payload → media-prep /prepare (mono 16 kHz MP3 chunks, ~10 min each)
+  → Groq Whisper per chunk (verbose_json, rate-limited, retried) → merge with timestamp offsets
+  → save "<recording> - transcript.txt" to Drive (next to a Drive recording, else ActionLoop Archive + the recording)
+  → delete the media-prep job
+  → Groq chat completion with prompts/extract_actions.md and a strict JSON schema
+  → validate against the data contract → invalid? retry once with the errors → still invalid? Stop and Error
+  → merge parts, de-duplicate, fuzzy-check every source_quote (≥ 0.85) → Telegram preview
+```
+- **Models:** `GROQ_WHISPER_MODEL=whisper-large-v3-turbo`, `GROQ_LLM_MODEL=openai/gpt-oss-120b` (Llama 3.3 70B was retired by Groq in August 2026). Both are env vars, so swapping models is a `.env` change.
+- **Dates:** the prompt gets the meeting date plus a 15-day calendar with weekdays, so "by Friday", "kal", "next Wednesday" resolve to real dates in IST instead of the model doing weekday arithmetic.
+- **Long meetings:** transcripts over ~12k tokens are split, extracted per part and merged (action items de-duplicated by owner + task similarity).
+- **Quote check:** each action item and decision gets `quote_score` and `verified`; anything under 0.85 is shown as ⚠️ unverified.
+- The output (`extraction`, `checks`, `links` to transcript and recording, `meta` with audio minutes, timings and token usage) is what Phase 4 sends for approval.
+
+Sample run (`samples/scripts/01_sprint_sync.txt`, 3 min, 3 speakers, Hinglish deadline): 6 action items and 2 decisions, all quotes verified, "kal tak" → next day, "next Wednesday at eleven" → `2026-12-16T11:00:00+05:30`, about 18 seconds end to end.
+
+### Sample meetings
+`samples/scripts/*.txt` are scripted meetings (one `Name: line` per turn, voices in the header). Generate the audio (gitignored) with:
+```powershell
+pip install edge-tts truststore
+python samples/generate_audio.py --all
+```
 
 ## Run without Docker (Windows)
 n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.
@@ -167,6 +193,6 @@ docs/                diagrams, screenshots, demo
 ```
 
 ## Known limitations
-- Whisper doesn't label speakers, so owners are inferred from names said in the meeting.
+- Whisper doesn't label speakers, so owners are inferred from names said in the meeting. Mis-heard words at the start of a line can look like names (in the TTS sample Whisper hears "Meree"); owners can be corrected in the Telegram Edit step.
 - Groq's free tier has rate limits; long meetings are chunked to stay within them.
 - Runs locally; the Telegram webhook needs the tunnel.
