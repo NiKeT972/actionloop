@@ -4,7 +4,7 @@
 
 ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
 
-> Status: Phases 0–3 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction). Phase 4 (Telegram approval and Notion / Gmail / Calendar actions) next.
+> Status: Phases 0–4 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction, Telegram approval with Notion / Gmail draft / Calendar actions and a run log). Phase 5 (daily digest and error handler) next.
 
 ## Architecture
 
@@ -55,18 +55,20 @@ Put that URL in `.env` as `WEBHOOK_URL=https://....trycloudflare.com/` and run `
 | Telegram bot | Message @BotFather → `/newbot` → copy the token | `ActionLoop Telegram` |
 | Groq | console.groq.com → API Keys. In n8n use "Header Auth": name `Authorization`, value `Bearer <key>` | `Groq API` |
 | Google (Drive, Gmail, Calendar, Sheets) | Google Cloud Console → new project → enable the Drive, Gmail, Calendar and Sheets APIs → OAuth consent screen (External, add yourself as a test user) → Clients → Web application with redirect URI `http://localhost:5678/rest/oauth2-credential/callback`. In n8n create one credential per service with that client ID/secret (Google Drive OAuth2 API, Gmail OAuth2 API, Google Calendar OAuth2 API, Google Sheets OAuth2 API) and click **Sign in with Google** | `ActionLoop Google Drive`, `ActionLoop Gmail`, `ActionLoop Google Calendar`, `ActionLoop Google Sheets` |
-| Notion | notion.so/my-integrations → New integration → copy the secret | `ActionLoop Notion` |
+| Notion | notion.so/profile/integrations (now "Developer connections") → New connection, type Internal → copy the API token. Then **Content access** → add the `ActionLoop` page | `ActionLoop Notion` |
 
 Also: message @userinfobot on Telegram to get your chat id and put it in `.env` as `TELEGRAM_CHAT_ID`.
 
 ### 5. Notion and Drive
-- Create the two Notion databases in [`notion/schema.md`](notion/schema.md).
+- Create the two Notion databases in [`notion/schema.md`](notion/schema.md) and put their IDs in `.env` as `NOTION_MEETINGS_DB_ID` and `NOTION_ACTIONS_DB_ID`.
+- Create a Google Sheet `ActionLoop – Run Log` with a tab named `Runs` and put its ID in `.env` as `RUN_LOG_SHEET_ID`. Set `SENDER_NAME` (used to sign follow-up drafts).
 - Create a Google Drive folder called `ActionLoop Inbox`.
 - Create a second folder called `ActionLoop Archive` (not inside the Inbox) and put its ID (the end of its URL) in `.env` as `DRIVE_ARCHIVE_FOLDER_ID`. Recordings from Telegram and the form, and their transcripts, are saved there.
 
 ### 6. Import the workflows
-n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings. Or from the command line (with n8n's Node on `PATH`; import `02` before `01`, because `01` calls it):
+n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings. Or from the command line (with n8n's Node on `PATH`; import them in the order below, because each workflow calls the next):
 ```powershell
+n8n import:workflow --input=workflows\03_approval_actions.json
 n8n import:workflow --input=workflows\02_transcribe_extract.json
 n8n import:workflow --input=workflows\01_intake.json
 ```
@@ -108,7 +110,7 @@ intake payload → media-prep /prepare (mono 16 kHz MP3 chunks, ~10 min each)
   → delete the media-prep job
   → Groq chat completion with prompts/extract_actions.md and a strict JSON schema
   → validate against the data contract → invalid? retry once with the errors → still invalid? Stop and Error
-  → merge parts, de-duplicate, fuzzy-check every source_quote (≥ 0.85) → Telegram preview
+  → merge parts, de-duplicate, fuzzy-check every source_quote (≥ 0.85) → start 03_approval_actions
 ```
 - **Models:** `GROQ_WHISPER_MODEL=whisper-large-v3-turbo`, `GROQ_LLM_MODEL=openai/gpt-oss-120b` (Llama 3.3 70B was retired by Groq in August 2026). Both are env vars, so swapping models is a `.env` change.
 - **Dates:** the prompt gets the meeting date plus a 15-day calendar with weekdays, so "by Friday", "kal", "next Wednesday" resolve to real dates in IST instead of the model doing weekday arithmetic.
@@ -124,6 +126,26 @@ Sample run (`samples/scripts/01_sprint_sync.txt`, 3 min, 3 speakers, Hinglish de
 pip install edge-tts truststore
 python samples/generate_audio.py --all
 ```
+
+## Approval and actions (`03_approval_actions`)
+```
+extraction → Telegram message (summary, numbered action items with owner / due / priority / ⚠️ unverified, decisions,
+             open questions, follow-up) + 📝 Review button (n8n send-and-wait, custom form, waits up to 48 h)
+  ├─ Approve → Notion Meetings page → one Action Items page per item (related to the meeting)
+  │            → follow-up email written by the LLM (prompts/followup_email.md) → Gmail DRAFT (never sent)
+  │            → Calendar event for the follow-up meeting, if one was proposed (no guests, so no invites go out)
+  │            → Telegram reply with links to everything
+  ├─ Edit    → your plain-language changes ("make #3 owner Priya, drop #6") applied by the LLM (prompts/apply_edits.md),
+  │            validated against the same contract, quotes re-checked → a fresh approval round (03 calls itself)
+  └─ Reject / no answer in 48 h → Telegram note, nothing saved
+every final outcome → one row in the "ActionLoop – Run Log" sheet
+```
+- The Review button opens a small form (Approve / Edit / Reject + a Changes box) on the public tunnel URL, so it works from a phone. Telegram allows only one webhook per bot and `01_intake` already uses it, so the approval uses link buttons instead of callback buttons.
+- Nothing reaches Notion, Gmail or Calendar before **Approve**. Gmail only ever gets a draft.
+- Edits that the model can't apply (invalid JSON, unclear wording) leave the list unchanged and say why; items you add are marked ➕ added.
+- Run log columns: run ID, start time (IST), source, title, meeting date, audio minutes, action items, decisions, unverified, edit rounds, approval result, Notion link, Gmail draft, Calendar link, total seconds (including the wait for approval), status.
+
+Tested with the sample meeting: one Edit round (owner change and a dropped item), then Approve → 1 Notion meeting + 5 action items, a Gmail draft "Recap and next steps: FreshMart app sprint sync (10 Dec)", a Calendar event on Wed 16 Dec 11:00 IST and a run-log row.
 
 ## Run without Docker (Windows)
 n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.

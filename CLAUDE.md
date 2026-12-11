@@ -80,7 +80,8 @@ The extraction step must return JSON that passes this check (validate it in a Co
 - [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
 - [x] Phase 2: 01_intake (form with n8n login, Telegram voice/audio/video, Google Drive `ActionLoop Inbox`) + stub 02; all three entry points tested end to end and acknowledged on Telegram
 - [x] Phase 3: 02_transcribe_extract (media-prep chunks → Groq Whisper → timestamped transcript saved to Drive → gpt-oss-120b strict-JSON extraction → validate + one retry → fuzzy quote check → Telegram preview); sample 01_sprint_sync passes. LLM is `openai/gpt-oss-120b` (Llama 3.3 70B retired on Groq). Recordings/transcripts from Telegram and form go to Drive folder `ActionLoop Archive` (`DRIVE_ARCHIVE_FOLDER_ID`). n8n must reach media-prep at 127.0.0.1, not localhost (Node resolves localhost to ::1).
-- [ ] Phase 4 onward
+- [x] Phase 4: 03_approval_actions (Telegram send-and-wait custom form Approve/Edit/Reject; Edit applies changes with apply_edits.md and starts a new 03 round; Approve → Notion meeting + action items via HTTP (notionApi), Gmail draft, Calendar event on primary with no guests, Telegram links; Run Log sheet row for every outcome). Tested end to end with one edit round. Config in .env: NOTION_MEETINGS_DB_ID, NOTION_ACTIONS_DB_ID, RUN_LOG_SHEET_ID, SENDER_NAME. The approval form uses link buttons, not callback buttons, because 01's Telegram Trigger owns the bot webhook.
+- [ ] Phase 5 onward
 
 Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. `start-local.ps1 -Tunnel` starts cloudflared, writes its new URL to WEBHOOK_URL in .env and starts n8n with it. N8N_EDITOR_BASE_URL stays http://localhost:5678 so the Google OAuth redirect (`http://localhost:5678/rest/oauth2-credential/callback`) never changes. n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
 

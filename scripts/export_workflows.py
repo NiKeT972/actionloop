@@ -23,6 +23,7 @@ OUT = ROOT / "workflows"
 WORKFLOWS = {
     "ActionLoop01Intk": "01_intake.json",
     "ActionLoop02Trsc": "02_transcribe_extract.json",
+    "ActionLoop03Aprv": "03_approval_actions.json",
 }
 
 KEEP = ["id", "name", "nodes", "connections", "settings", "pinData", "tags"]

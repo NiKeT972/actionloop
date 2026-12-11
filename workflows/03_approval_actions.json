@@ -1,0 +1,1042 @@
+{
+  "id": "ActionLoop03Aprv",
+  "name": "03 Approval & Actions",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "1daffdbd-d0cb-5c26-a8e2-26b80273f5a1",
+      "name": "From 02",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Approval message for Telegram (legacy Markdown, so escape _ * ` [ in data).\nconst r = $input.first().json;\nconst x = r.extraction;\nconst esc = (s) => String(s ?? '').replace(/([_*`\\[])/g, '\\\\$1');\nconst day = (d) => (d ? new Date(d + 'T12:00:00+05:30').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }) : 'no date');\nconst lines = [];\nif (r.edit_note) lines.push(`✏️ ${esc(r.edit_note)}`, '');\nlines.push(`🧾 *${esc(x.meeting_title)}* (${esc(x.meeting_date)})`, '', esc(x.summary), '');\nlines.push(`✅ *Action items (${x.action_items.length})*`);\nif (!x.action_items.length) lines.push('none');\nx.action_items.forEach((a, i) => {\n  const flag = a.added ? ' · ➕ added' : a.verified === false ? ' · ⚠️ unverified' : '';\n  lines.push(`${i + 1}. ${esc(a.task)}\\n    👤 ${esc(a.owner || 'no owner')} · 📅 ${esc(day(a.due_date))} · ${esc(a.priority)}${flag}`);\n});\nif (x.decisions.length) lines.push('', `📌 *Decisions*`, ...x.decisions.map((d) => `• ${esc(d.decision)}${d.verified === false ? ' ⚠️' : ''}`));\nif (x.open_questions.length) lines.push('', '❓ *Open questions*', ...x.open_questions.map((q) => `• ${esc(q)}`));\nconst fu = x.follow_up_meeting;\nif (fu?.needed) {\n  const when = fu.proposed_datetime ? new Date(fu.proposed_datetime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'time not set';\n  lines.push('', `📅 *Follow-up:* ${esc(when)}${fu.agenda ? ' – ' + esc(fu.agenda) : ''}`);\n}\nconst people = x.attendees.filter((a) => a.email).map((a) => a.email);\nlines.push('', `✉️ Draft goes to: ${esc(people.length ? people.join(', ') : 'no attendee emails (draft without recipients)')}`);\nif (r.links?.transcript) lines.push(`📝 Transcript: ${esc(r.links.transcript)}`);\nlines.push('', `Tap *Review* to Approve, Edit or Reject. Nothing is saved until you approve.`);\nlet text = lines.join('\\n');\nif (text.length > 3900) text = text.slice(0, 3880) + '\\n…(trimmed)';\nreturn [{ json: { ...r, edit_round: r.edit_round || 0, approval_text: text } }];\n"
+      },
+      "id": "1e63ac3c-b256-58e5-87ec-288e76b56f0b",
+      "name": "Build approval message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "message": "={{ $json.approval_text }}",
+        "responseType": "customForm",
+        "defineForm": "json",
+        "jsonOutput": "[\n  {\n    \"fieldLabel\": \"Decision\",\n    \"fieldType\": \"radio\",\n    \"requiredField\": true,\n    \"fieldOptions\": {\n      \"values\": [\n        {\n          \"option\": \"Approve\"\n        },\n        {\n          \"option\": \"Edit\"\n        },\n        {\n          \"option\": \"Reject\"\n        }\n      ]\n    }\n  },\n  {\n    \"fieldLabel\": \"Changes (only for Edit)\",\n    \"fieldType\": \"textarea\",\n    \"placeholder\": \"e.g. make #2 owner Rahul, due Monday, drop #4\"\n  }\n]",
+        "options": {
+          "messageButtonLabel": "📝 Review",
+          "responseFormTitle": "ActionLoop: review meeting",
+          "responseFormDescription": "={{ $json.extraction.meeting_title }} ({{ $json.extraction.meeting_date }}). Approve saves to Notion, creates a Gmail draft and a Calendar event. Edit lets you change items in plain language.",
+          "responseFormButtonLabel": "Submit",
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 48,
+              "resumeUnit": "hours"
+            }
+          },
+          "appendAttribution": false
+        }
+      },
+      "id": "e2ddc8f4-33b6-5f29-ac38-1251f8a78a21",
+      "name": "Telegram: ask for approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      },
+      "webhookId": "4c171a4a-f56b-5d4d-9744-fbccb8ddc7f0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Combine the reviewer's answer with the run state.\nconst state = $('Build approval message').first().json;\nconst data = $input.first().json.data || {};\nconst pick = (word) => { const k = Object.keys(data).find((key) => key.toLowerCase().includes(word)); return k ? data[k] : ''; };\nconst raw = String(pick('decision') || '').toLowerCase();\nconst decision = raw.startsWith('approve') ? 'approved' : raw.startsWith('edit') ? 'edit' : raw.startsWith('reject') ? 'rejected' : 'timeout';\nconst { approval_text, ...rest } = state;\nreturn [{ json: { ...rest, decision, changes: String(pick('change') || '').trim(), responded_at: data.respondedAt || null } }];\n"
+      },
+      "id": "f6f25b25-2643-5700-a838-e3a877e931d8",
+      "name": "Read decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f2cf7af4-978f-5b23-823e-ac3bf28022ce",
+              "leftValue": "={{ $json.decision === 'approved' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3441ac8c-0923-576b-9539-978f3cf81487",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b7709d99-0c7a-5802-8e89-cbb7356e4952",
+              "leftValue": "={{ $json.decision === 'edit' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8d981b9b-a576-5aa5-acc4-0cd86e30c46b",
+      "name": "Edit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ask the LLM to apply the plain-language changes (prompts/apply_edits.md).\nconst SYSTEM_PROMPT = \"# System prompt: apply edits\\n\\nYou update a meeting's extracted action items based on the user's plain-language correction.\\n\\nInput:\\n- `current`: the current JSON object (same shape as the extraction output)\\n- `instruction`: the user's message, e.g. \\\"make #2 owner Rahul, due Monday, drop #4, add: Priya to send deck by 15th\\\"\\n- `today`: YYYY-MM-DD (IST)\\n\\nRules:\\n1. Item numbers refer to the 1-based order of `action_items` in `current`.\\n2. Apply only what the instruction asks. Leave everything else unchanged.\\n3. Resolve relative dates against `today`.\\n4. For an added item, set `source_quote` to \\\"added by user\\\" and priority to medium unless stated.\\n5. Return ONLY the full updated JSON object, same shape, no prose.\\n6. If the instruction is unclear, return the object unchanged and add a field `\\\"clarify\\\": \\\"<one short question>\\\"`.\";\nconst s = $input.first().json;\nconst strip = ({ quote_score, verified, added, ...rest }) => rest;\nconst current = {\n  ...s.extraction,\n  action_items: s.extraction.action_items.map(strip),\n  decisions: s.extraction.decisions.map(strip),\n};\nconst today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());\nconst user = JSON.stringify({ current, instruction: s.changes || '(no instruction given)', today, meeting_date: s.extraction.meeting_date });\nreturn [{ json: { ...s, request_body: {\n  model: $env.GROQ_LLM_MODEL, temperature: 0, max_completion_tokens: 8000,\n  response_format: { type: 'json_object' },\n  messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: user }],\n} } }];\n"
+      },
+      "id": "7b7d309f-9923-5cd9-8305-b8b70771cfed",
+      "name": "Build edit request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "001dc257-0198-50e8-b486-96ea69c7238a",
+      "name": "LLM: apply edits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o87X8lP8XMbd0dKb",
+          "name": "Groq API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate the edited JSON, re-check quotes, and send it back for approval (next round).\nconst s = $('Build edit request').first().json;\nconst transcript = s.transcript_plain || '';\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst PRIORITIES = ['high', 'medium', 'low'];\n\nfunction check(o) {\n  const e = [];\n  const str = (v) => typeof v === 'string' && v.trim().length > 0;\n  const strOrNull = (v) => v === null || typeof v === 'string';\n  if (!o || typeof o !== 'object' || Array.isArray(o)) return ['top level must be a JSON object'];\n  if (!str(o.meeting_title)) e.push('meeting_title must be a non-empty string');\n  if (!DATE.test(o.meeting_date || '')) e.push('meeting_date must be YYYY-MM-DD');\n  if (!Array.isArray(o.attendees)) e.push('attendees must be an array');\n  else o.attendees.forEach((a, i) => {\n    if (!str(a?.name)) e.push(`attendees[${i}].name must be a non-empty string`);\n    if (!strOrNull(a?.email)) e.push(`attendees[${i}].email must be a string or null`);\n  });\n  if (!str(o.summary)) e.push('summary must be a non-empty string');\n  else {\n    const sentences = o.summary.split(/(?<=[.!?])\\s+/).filter((s) => s.trim()).length;\n    if (sentences < 3 || sentences > 10) e.push(`summary should be 5-8 sentences (got ${sentences})`);\n  }\n  if (!Array.isArray(o.decisions)) e.push('decisions must be an array');\n  else o.decisions.forEach((d, i) => {\n    if (!str(d?.decision)) e.push(`decisions[${i}].decision must be a non-empty string`);\n    if (!str(d?.source_quote)) e.push(`decisions[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.action_items)) e.push('action_items must be an array');\n  else o.action_items.forEach((a, i) => {\n    if (!str(a?.task)) e.push(`action_items[${i}].task must be a non-empty string`);\n    if (!strOrNull(a?.owner)) e.push(`action_items[${i}].owner must be a string or null`);\n    if (!(a?.due_date === null || DATE.test(a?.due_date || ''))) e.push(`action_items[${i}].due_date must be YYYY-MM-DD or null`);\n    if (!PRIORITIES.includes(a?.priority)) e.push(`action_items[${i}].priority must be high, medium or low`);\n    if (!str(a?.source_quote)) e.push(`action_items[${i}].source_quote must be a non-empty string`);\n  });\n  if (!Array.isArray(o.open_questions) || o.open_questions.some((q) => typeof q !== 'string')) e.push('open_questions must be an array of strings');\n  const f = o.follow_up_meeting;\n  if (!f || typeof f.needed !== 'boolean') e.push('follow_up_meeting.needed must be a boolean');\n  else {\n    if (!strOrNull(f.proposed_datetime) || (f.proposed_datetime && isNaN(Date.parse(f.proposed_datetime)))) e.push('follow_up_meeting.proposed_datetime must be ISO 8601 or null');\n    if (!strOrNull(f.agenda)) e.push('follow_up_meeting.agenda must be a string or null');\n  }\n  return e;\n}\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript || '');\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n\nconst content = $input.first().json.choices?.[0]?.message?.content ?? '';\nlet edited = null, errors = [], note;\ntry { edited = JSON.parse(String(content).replace(/^```(?:json)?\\s*|\\s*```$/g, '')); errors = check(edited); }\ncatch (e) { errors = [`not JSON: ${e.message}`]; }\nlet extraction = s.extraction;\nif (edited?.clarify) {\n  note = `I need a clarification: ${edited.clarify}`;\n} else if (errors.length) {\n  note = `I couldn't apply \"${s.changes}\" (${errors.slice(0, 2).join('; ')}). Nothing changed; try wording it differently.`;\n} else {\n  for (const x of [...edited.action_items, ...edited.decisions]) {\n    if (/^added by user$/i.test(String(x.source_quote).trim())) { x.added = true; x.verified = true; x.quote_score = null; continue; }\n    x.quote_score = quoteScore(x.source_quote);\n    x.verified = x.quote_score >= 0.85;\n  }\n  delete edited.clarify;\n  extraction = edited;\n  note = `Updated with your changes: \"${s.changes}\"`;\n}\nconst { request_body, decision, changes, responded_at, ...rest } = s;\nconst items = extraction.action_items;\nreturn [{ json: { ...rest, extraction, edit_round: (s.edit_round || 0) + 1, edit_note: note,\n  checks: { ...s.checks, action_items: items.length, decisions: extraction.decisions.length,\n            unverified_quotes: [...items, ...extraction.decisions].filter((x) => x.verified === false).length } } }];\n"
+      },
+      "id": "1d4a60b5-2dda-5527-8004-776f9e4dddb7",
+      "name": "Apply edits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ActionLoop03Aprv",
+          "cachedResultName": "03 Approval & Actions"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "d44d3ccc-a76a-5bcb-b39d-5bc123f21f33",
+      "name": "Ask again (new round)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1980,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $input.first().json;\nconst text = s.decision === 'rejected'\n  ? `❌ Rejected: ${s.extraction.meeting_title}. Nothing was saved to Notion, Gmail or Calendar. (run ${s.run_id})`\n  : `⌛ No answer within 48 hours for \"${s.extraction.meeting_title}\", so nothing was saved. Send the recording again to restart. (run ${s.run_id})`;\nreturn [{ json: { ...s, text } }];\n"
+      },
+      "id": "13325ded-b6a4-5257-b210-29e71cb033c9",
+      "name": "Not approved message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "7b405859-367c-5a31-8a37-750184ccb7af",
+      "name": "Telegram: not approved",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        420
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notion page for the Meetings database (API 2022-02-22, database_id parent).\nconst s = $input.first().json;\nconst x = s.extraction;\nconst rt = (text) => {\n  const t = String(text ?? '');\n  const parts = [];\n  for (let i = 0; i < Math.min(t.length, 6000); i += 1900) parts.push({ type: 'text', text: { content: t.slice(i, i + 1900) } });\n  return parts.length ? parts : [];\n};\nconst para = (text) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: rt(text) } });\nconst bullet = (text) => ({ object: 'block', type: 'bulleted_list_item', bulleted_list_item: { rich_text: rt(text) } });\nconst h2 = (text) => ({ object: 'block', type: 'heading_2', heading_2: { rich_text: rt(text) } });\nconst children = [h2('Summary'), para(x.summary)];\nif (x.decisions.length) children.push(h2('Decisions'), ...x.decisions.map((d) => bullet(d.decision)));\nif (x.open_questions.length) children.push(h2('Open questions'), ...x.open_questions.map(bullet));\nif (x.follow_up_meeting?.needed) children.push(h2('Follow-up'), para(`${x.follow_up_meeting.proposed_datetime || 'time not set'} – ${x.follow_up_meeting.agenda || ''}`));\nconst body = {\n  parent: { database_id: $env.NOTION_MEETINGS_DB_ID },\n  icon: { type: 'emoji', emoji: '🧾' },\n  properties: {\n    Title: { title: rt(x.meeting_title) },\n    Date: { date: { start: x.meeting_date } },\n    Summary: { rich_text: rt(x.summary) },\n    Decisions: { rich_text: rt(x.decisions.map((d) => '• ' + d.decision).join('\\n')) },\n    'Open Questions': { rich_text: rt(x.open_questions.map((q) => '• ' + q).join('\\n')) },\n    Attendees: { rich_text: rt(x.attendees.map((a) => a.name + (a.email ? ` <${a.email}>` : '')).join(', ')) },\n    Recording: { url: s.links?.recording || null },\n    Transcript: { url: s.links?.transcript || null },\n    Source: { select: { name: s.source } },\n    'Run ID': { rich_text: rt(s.run_id) },\n  },\n  children,\n};\nreturn [{ json: { notion_body: body } }];\n"
+      },
+      "id": "ec48a2a4-9815-5031-ab64-8861efe4a97b",
+      "name": "Build meeting page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.notion_body) }}",
+        "options": {}
+      },
+      "id": "50d43c3f-48ba-53b3-9806-89d21f66779c",
+      "name": "Notion: create meeting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -200
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "LUrqn0UbSMfVWQK1",
+          "name": "Notion account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// One Notion page per action item, related to the meeting page just created.\nconst s = $('Read decision').first().json;\nconst meetingId = $input.first().json.id;\nif (!meetingId) throw new Error('Notion did not return a meeting page id: ' + JSON.stringify($input.first().json).slice(0, 300));\nconst rt = (t) => (t ? [{ type: 'text', text: { content: String(t).slice(0, 1900) } }] : []);\nconst items = s.extraction.action_items.map((a) => ({ json: { notion_body: {\n  parent: { database_id: $env.NOTION_ACTIONS_DB_ID },\n  properties: {\n    Task: { title: rt(a.task) },\n    Owner: { rich_text: rt(a.owner) },\n    ...(a.due_date ? { Due: { date: { start: a.due_date } } } : {}),\n    Priority: { select: { name: a.priority } },\n    Status: { status: { name: 'To do' } },\n    Meeting: { relation: [{ id: meetingId }] },\n    'Source Quote': { rich_text: rt(a.source_quote) },\n    Verified: { checkbox: a.verified !== false },\n    'Run ID': { rich_text: rt(s.run_id) },\n  },\n} } }));\nreturn items.length ? items : [{ json: { none: true } }];\n"
+      },
+      "id": "ae9b3721-f01e-580d-8191-4690cfe4c050",
+      "name": "Build action item pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "992ae2e2-1a6c-5e0d-8623-f379ce3b7584",
+              "leftValue": "={{ $json.none !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dd3437b3-a506-580e-bf4e-824f421a5f73",
+      "name": "Any action items?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.notion_body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          }
+        }
+      },
+      "id": "e352f81f-d95e-5320-9448-52f72683805c",
+      "name": "Notion: create action item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        -300
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "LUrqn0UbSMfVWQK1",
+          "name": "Notion account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "e40ca413-91eb-5b68-ad1f-45bc61e55491",
+      "name": "Notion done",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2200,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Follow-up email request (prompts/followup_email.md). Draft only: it is never sent.\nconst SYSTEM_PROMPT = \"# System prompt: follow-up email\\n\\nWrite a follow-up email after a meeting. Return ONLY JSON: {\\\"subject\\\": string, \\\"body_html\\\": string}.\\n\\nInput: the approved meeting JSON (title, date, summary, decisions, action_items, follow_up_meeting) and `sender_name`.\\n\\nStyle:\\n- Professional, warm, brief. Indian workplace English. No fluff such as \\\"I hope this email finds you well\\\".\\n- Subject: \\\"Recap and next steps: <meeting title> (<date as 10 Dec>)\\\"\\n- Body: one-line thank you, a 2–3 sentence summary, \\\"Decisions\\\" as a short list, \\\"Action items\\\" as an HTML table (Task, Owner, Due), the follow-up meeting line if there is one, and a sign-off with `sender_name`.\\n- Show a missing owner as \\\"TBD\\\" and a missing due date as \\\"-\\\".\\n- Do not add any commitment, date or fact that is not in the input.\";\nconst s = $('Read decision').first().json;\nconst x = s.extraction;\nconst input = {\n  title: x.meeting_title, date: x.meeting_date, summary: x.summary,\n  decisions: x.decisions.map((d) => d.decision),\n  action_items: x.action_items.map((a) => ({ task: a.task, owner: a.owner, due_date: a.due_date })),\n  follow_up_meeting: x.follow_up_meeting,\n  sender_name: $env.SENDER_NAME || 'Niket',\n};\nreturn [{ json: { request_body: {\n  model: $env.GROQ_LLM_MODEL, temperature: 0.3, max_completion_tokens: 4000,\n  response_format: { type: 'json_object' },\n  messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: JSON.stringify(input) }],\n} } }];\n"
+      },
+      "id": "ddac2209-692f-503d-a42a-1dc958e9b61e",
+      "name": "Build email request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -200
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request_body) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "e9954832-6104-514b-a1f5-8e0b7b6d9dfe",
+      "name": "LLM: write follow-up email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        -200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "o87X8lP8XMbd0dKb",
+          "name": "Groq API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Use the LLM email, or a plain fallback if it failed. Recipients = attendee emails.\nconst s = $('Read decision').first().json;\nconst x = s.extraction;\nconst escHtml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet mail = null;\ntry { mail = JSON.parse($input.first().json.choices?.[0]?.message?.content || ''); } catch (e) {}\nif (!mail?.subject || !mail?.body_html) {\n  const d = new Date(x.meeting_date + 'T12:00:00+05:30').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });\n  mail = {\n    subject: `Recap and next steps: ${x.meeting_title} (${d})`,\n    body_html: `<p>Thanks for joining.</p><p>${escHtml(x.summary)}</p>` +\n      (x.decisions.length ? `<p><b>Decisions</b></p><ul>${x.decisions.map((k) => `<li>${escHtml(k.decision)}</li>`).join('')}</ul>` : '') +\n      `<p><b>Action items</b></p><table border=\"1\" cellpadding=\"4\" style=\"border-collapse:collapse\"><tr><th>Task</th><th>Owner</th><th>Due</th></tr>` +\n      x.action_items.map((a) => `<tr><td>${escHtml(a.task)}</td><td>${escHtml(a.owner || 'TBD')}</td><td>${escHtml(a.due_date || '-')}</td></tr>`).join('') +\n      `</table><p>Regards,<br>${escHtml($env.SENDER_NAME || 'Niket')}</p>`,\n    fallback: true,\n  };\n}\nconst to = [...new Set(x.attendees.map((a) => a.email).filter(Boolean))].join(', ');\nreturn [{ json: { subject: mail.subject, body_html: mail.body_html, send_to: to, used_fallback: !!mail.fallback } }];\n"
+      },
+      "id": "7b7571c4-c876-5ab5-ae41-119c3109afb6",
+      "name": "Prepare draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.body_html }}",
+        "options": {
+          "sendTo": "={{ $json.send_to }}"
+        }
+      },
+      "id": "5797523d-9d4c-5dfd-9859-2fa084d1335c",
+      "name": "Gmail: create draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3080,
+        -200
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "e0xBRXAp0WAJ4ZgH",
+          "name": "ActionLoop Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Follow-up event details (no guests are added, so nobody is emailed an invite).\nconst s = $('Read decision').first().json;\nconst x = s.extraction;\nconst fu = x.follow_up_meeting || {};\nconst start = fu.proposed_datetime ? new Date(fu.proposed_datetime) : null;\nconst ok = !!(fu.needed && start && !isNaN(start));\nconst notion = $('Notion: create meeting').first().json.url || '';\nreturn [{ json: {\n  needed: ok,\n  start: ok ? start.toISOString() : null,\n  end: ok ? new Date(start.getTime() + 60 * 60000).toISOString() : null,\n  summary: `Follow-up: ${x.meeting_title}`,\n  description: [fu.agenda ? `Agenda: ${fu.agenda}` : '', '',\n    'Open action items:', ...x.action_items.map((a) => `- ${a.task} (${a.owner || 'TBD'}${a.due_date ? ', due ' + a.due_date : ''})`), '',\n    `Attendees to invite: ${x.attendees.map((a) => a.email || a.name).join(', ')}`,\n    notion ? `Notion: ${notion}` : ''].join('\\n'),\n} }];\n"
+      },
+      "id": "4e7354ac-e85b-5ee0-9138-29c2f2c26d71",
+      "name": "Follow-up event details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e9644620-2e96-51f1-96cb-4064a36a654c",
+              "leftValue": "={{ $json.needed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e655c465-fb5c-57e1-a17b-4b44dd86a2ec",
+      "name": "Follow-up meeting?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3520,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary",
+          "cachedResultName": "Primary calendar"
+        },
+        "start": "={{ $json.start }}",
+        "end": "={{ $json.end }}",
+        "additionalFields": {
+          "summary": "={{ $json.summary }}",
+          "description": "={{ $json.description }}"
+        }
+      },
+      "id": "820a6d9a-836e-5249-8dc0-2ad02d41d684",
+      "name": "Calendar: create event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        3740,
+        -300
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "OSt3AJ18iJBxDAWG",
+          "name": "ActionLoop Google Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "6b8bc418-d21e-5e7f-9fbd-33fe62763798",
+      "name": "Calendar done",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3960,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Final Telegram message with links to everything created.\nconst s = $('Read decision').first().json;\nconst meeting = $('Notion: create meeting').first().json;\nconst items = $('Notion: create action item').isExecuted ? $('Notion: create action item').all().map((i) => i.json).filter((j) => j.id) : [];\nconst draft = $('Gmail: create draft').first().json;\nconst event = $('Calendar: create event').isExecuted ? $('Calendar: create event').first().json : null;\nconst draftLink = draft?.message?.id ? `https://mail.google.com/mail/u/0/#drafts?compose=${draft.message.id}` : 'https://mail.google.com/mail/u/0/#drafts';\nconst lines = [\n  `✅ Approved: ${s.extraction.meeting_title}`,\n  '',\n  `🗂 Notion meeting: ${meeting.url}`,\n  `☑️ ${items.length} action item(s) added to Notion`,\n  `✉️ Gmail draft (not sent): ${draftLink}`,\n  event ? `📅 Follow-up event: ${event.htmlLink}` : '📅 No follow-up meeting to schedule',\n];\nif (s.links?.transcript) lines.push(`📝 Transcript: ${s.links.transcript}`);\nreturn [{ json: { text: lines.join('\\n'), notion_url: meeting.url, item_count: items.length, draft_id: draft?.id || null,\n  event_link: event?.htmlLink || null } }];\n"
+      },
+      "id": "38043f20-22ed-5dc8-90f0-e769953689a7",
+      "name": "Build done message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        -200
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "36d933e4-29db-5e21-b856-3ef5a0167e42",
+      "name": "Telegram: done with links",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4400,
+        -200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "ec601e9a-8384-5d43-849d-03b3d10cb787",
+      "name": "Log ready",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4620,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One row in the \"ActionLoop – Run Log\" sheet.\nconst s = $('Read decision').first().json;\nconst approved = s.decision === 'approved';\nconst done = approved && $('Telegram: done with links').isExecuted ? $('Build done message').first().json : {};\nconst started = s.meta?.started_at ? new Date(s.meta.started_at) : null;\nconst ist = (d) => d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'medium', hour12: false }).format(d) : '';\nconst x = s.extraction;\nconst row = [\n  s.run_id, ist(started), s.source, x.meeting_title, x.meeting_date, s.meta?.audio_minutes ?? '',\n  x.action_items.length, x.decisions.length, x.action_items.filter((a) => a.verified === false).length,\n  s.edit_round || 0, s.decision, done.notion_url || '', done.draft_id ? 'created' : '', done.event_link || '',\n  started ? Math.round((Date.now() - started) / 1000) : '', approved ? 'success' : s.decision,\n];\nreturn [{ json: { body: { values: [row] } } }];\n"
+      },
+      "id": "a671f039-0923-5ca3-9008-de05af68f081",
+      "name": "Build log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        100
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $env.RUN_LOG_SHEET_ID }}/values/Runs!A1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "8f187131-282b-5ec4-baf8-9abbf8200b0a",
+      "name": "Sheets: append run log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5060,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fn6f9hsLROzxrtZ2",
+          "name": "ActionLoop Google Sheets"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "From 02": {
+      "main": [
+        [
+          {
+            "node": "Build approval message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build approval message": {
+      "main": [
+        [
+          {
+            "node": "Telegram: ask for approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: ask for approval": {
+      "main": [
+        [
+          {
+            "node": "Read decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read decision": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Build meeting page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit?": {
+      "main": [
+        [
+          {
+            "node": "Build edit request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not approved message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build edit request": {
+      "main": [
+        [
+          {
+            "node": "LLM: apply edits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: apply edits": {
+      "main": [
+        [
+          {
+            "node": "Apply edits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply edits": {
+      "main": [
+        [
+          {
+            "node": "Ask again (new round)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not approved message": {
+      "main": [
+        [
+          {
+            "node": "Telegram: not approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: not approved": {
+      "main": [
+        [
+          {
+            "node": "Log ready",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Build meeting page": {
+      "main": [
+        [
+          {
+            "node": "Notion: create meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: create meeting": {
+      "main": [
+        [
+          {
+            "node": "Build action item pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build action item pages": {
+      "main": [
+        [
+          {
+            "node": "Any action items?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any action items?": {
+      "main": [
+        [
+          {
+            "node": "Notion: create action item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notion done",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Notion: create action item": {
+      "main": [
+        [
+          {
+            "node": "Notion done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion done": {
+      "main": [
+        [
+          {
+            "node": "Build email request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email request": {
+      "main": [
+        [
+          {
+            "node": "LLM: write follow-up email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: write follow-up email": {
+      "main": [
+        [
+          {
+            "node": "Prepare draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare draft": {
+      "main": [
+        [
+          {
+            "node": "Gmail: create draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: create draft": {
+      "main": [
+        [
+          {
+            "node": "Follow-up event details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up event details": {
+      "main": [
+        [
+          {
+            "node": "Follow-up meeting?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up meeting?": {
+      "main": [
+        [
+          {
+            "node": "Calendar: create event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calendar done",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Calendar: create event": {
+      "main": [
+        [
+          {
+            "node": "Calendar done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar done": {
+      "main": [
+        [
+          {
+            "node": "Build done message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build done message": {
+      "main": [
+        [
+          {
+            "node": "Telegram: done with links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: done with links": {
+      "main": [
+        [
+          {
+            "node": "Log ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log ready": {
+      "main": [
+        [
+          {
+            "node": "Build log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build log row": {
+      "main": [
+        [
+          {
+            "node": "Sheets: append run log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}
