@@ -145,8 +145,9 @@
         "triggerOn": "specificFolder",
         "folderToWatch": {
           "__rl": true,
-          "mode": "list",
-          "value": ""
+          "mode": "id",
+          "value": "1PRJV-9UewTUvuLaWsC-Nz5_uyszEI7rR",
+          "cachedResultName": "ActionLoop Inbox"
         },
         "event": "fileCreated",
         "options": {}
@@ -159,7 +160,12 @@
         0,
         300
       ],
-      "disabled": true
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "3W9mjSPAqHmoE0Lm",
+          "name": "Google Drive account"
+        }
+      }
     },
     {
       "parameters": {
@@ -191,7 +197,13 @@
       "position": [
         440,
         300
-      ]
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "3W9mjSPAqHmoE0Lm",
+          "name": "Google Drive account"
+        }
+      }
     },
     {
       "parameters": {

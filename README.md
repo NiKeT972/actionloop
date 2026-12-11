@@ -4,7 +4,7 @@
 
 ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
 
-> Status: Phases 0–1 done (infrastructure + media-prep service). Phase 2 (intake) in progress: form and Telegram entry points tested end to end; Drive entry point built, waiting for the Google login.
+> Status: Phases 0–2 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive). Phase 3 (transcription and extraction) next.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ docker compose up -d --build
 - media-prep health check: http://localhost:8000/health
 
 ### 3. Public URL for Telegram
-Telegram has to reach n8n over HTTPS, so start the free Cloudflare tunnel:
+Telegram has to reach n8n over HTTPS, so n8n needs the free Cloudflare quick tunnel. Natively, `start-local.ps1 -Tunnel` does all of this for you (see [Run without Docker](#run-without-docker-windows)). With Docker:
 ```bash
 docker compose --profile tunnel up -d tunnel
 docker compose logs tunnel     # copy the https://....trycloudflare.com URL
@@ -54,7 +54,7 @@ Put that URL in `.env` as `WEBHOOK_URL=https://....trycloudflare.com/` and run `
 |---|---|---|
 | Telegram bot | Message @BotFather → `/newbot` → copy the token | `ActionLoop Telegram` |
 | Groq | console.groq.com → API Keys. In n8n use "Header Auth": name `Authorization`, value `Bearer <key>` | `Groq API` |
-| Google (Drive, Gmail, Calendar) | n8n's Google OAuth2 credentials (follow n8n's guide to create an OAuth client in Google Cloud Console; add yourself as a test user) | `ActionLoop Google` |
+| Google (Drive, Gmail, Calendar, Sheets) | Google Cloud Console → new project → enable the Drive, Gmail, Calendar and Sheets APIs → OAuth consent screen (External, add yourself as a test user) → Clients → Web application with redirect URI `http://localhost:5678/rest/oauth2-credential/callback`. In n8n create one credential per service with that client ID/secret (Google Drive OAuth2 API, Gmail OAuth2 API, Google Calendar OAuth2 API, Google Sheets OAuth2 API) and click **Sign in with Google** | `ActionLoop Google Drive`, `ActionLoop Gmail`, `ActionLoop Google Calendar`, `ActionLoop Google Sheets` |
 | Notion | notion.so/my-integrations → New integration → copy the secret | `ActionLoop Notion` |
 
 Also: message @userinfobot on Telegram to get your chat id and put it in `.env` as `TELEGRAM_CHAT_ID`.
@@ -78,9 +78,9 @@ Three entry points produce the same payload and start `02_transcribe_extract` (w
 |---|---|---|
 | **Form** | Open `http://localhost:5678/form/actionloop` (login required), upload the recording, optionally add title, date and attendee emails | nothing extra |
 | **Telegram** | Send the bot a voice note, audio or video file (max 20 MB, a Telegram bot limit). A caption becomes the meeting title. Messages from any chat other than `TELEGRAM_CHAT_ID` are ignored. | the tunnel (`WEBHOOK_URL`) |
-| **Google Drive** | Drop an audio/video file into the `ActionLoop Inbox` folder (checked every minute) | `ActionLoop Google` credential; pick the folder in the trigger |
+| **Google Drive** | Drop an audio/video file into the `ActionLoop Inbox` folder (checked every minute) | `ActionLoop Google Drive` credential; the folder ID is set in the trigger |
 
-The Drive trigger ships **disabled** so the workflow can be activated before the Google login exists; enable it in the editor once the `ActionLoop Google` credential is set up and the folder is picked. The Telegram trigger only activates while the tunnel is running and `WEBHOOK_URL` points at it.
+After importing, open the Drive trigger and pick your own `ActionLoop Inbox` folder (the exported folder ID belongs to the author's Drive). The Telegram trigger only activates while the tunnel is running and `WEBHOOK_URL` points at it.
 
 Payload passed to `02` (binary recording under `file`):
 ```json
@@ -129,9 +129,9 @@ Options: `-Tunnel` also starts a Cloudflare quick tunnel; `-NoN8n` / `-NoMediaPr
 
 **Public URL for Telegram (native)**
 ```powershell
-cloudflared tunnel --url http://localhost:5678
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1 -Tunnel
 ```
-Copy the `https://....trycloudflare.com` URL into `.env` as `WEBHOOK_URL=https://....trycloudflare.com/`, then close the n8n window and run the start script with `-NoMediaPrep` to restart n8n. The URL changes every time the tunnel restarts.
+`-Tunnel` starts `cloudflared` first, reads the new `https://....trycloudflare.com` URL from its log (`.local/tunnel.log`), saves it to `.env` as `WEBHOOK_URL`, then starts n8n with it, so the Telegram webhook is registered on the right address. The quick-tunnel URL changes on every start, which is why the script does this each time. The n8n editor and the Google OAuth redirect stay on `http://localhost:5678` (`N8N_EDITOR_BASE_URL`), so Google login keeps working when the tunnel URL changes.
 
 > Keep `N8N_ENCRYPTION_KEY` unchanged once n8n has started: it encrypts the credentials stored in `%USERPROFILE%\.n8n`.
 

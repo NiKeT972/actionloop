@@ -78,10 +78,10 @@ The extraction step must return JSON that passes this check (validate it in a Co
 - [x] Phase 0: Setup (native Windows run via scripts/start-local.ps1; docker-compose kept as an optional alternative; .env.example; notion/schema.md; README setup steps)
 - [x] Phase 1: media-prep service (6 pytest tests passing)
 - [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
-- [~] Phase 2: 01_intake built (form, Telegram, Drive) + stub 02. Form and Telegram paths tested end to end. Drive trigger is disabled until the Google OAuth credential exists and it is tested.
+- [x] Phase 2: 01_intake (form with n8n login, Telegram voice/audio/video, Google Drive `ActionLoop Inbox`) + stub 02; all three entry points tested end to end and acknowledged on Telegram
 - [ ] Phase 3 onward
 
-Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. Run `cloudflared tunnel --url http://localhost:5678` (or `start-local.ps1 -Tunnel`), put the URL in WEBHOOK_URL and restart n8n (see README). n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
+Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. `start-local.ps1 -Tunnel` starts cloudflared, writes its new URL to WEBHOOK_URL in .env and starts n8n with it. N8N_EDITOR_BASE_URL stays http://localhost:5678 so the Google OAuth redirect (`http://localhost:5678/rest/oauth2-credential/callback`) never changes. n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
 
 ## Phases (build in order; finish each phase's "done when" before moving on)
 
