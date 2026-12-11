@@ -2,6 +2,7 @@
 #   media-prep  -> http://localhost:8000  (uvicorn, own window)
 #   n8n         -> http://localhost:5678  (own window)
 #   tunnel      -> optional: .\scripts\start-local.ps1 -Tunnel
+#                  (needed for Telegram; also writes the new tunnel URL to WEBHOOK_URL in .env)
 #
 # Run from the repo root:  powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
 param(
@@ -27,6 +28,34 @@ if (-not $env:N8N_ENCRYPTION_KEY -or $env:N8N_ENCRYPTION_KEY -eq 'change-me') {
     throw "Set N8N_ENCRYPTION_KEY in .env first."
 }
 
+# --- optional Cloudflare quick tunnel (started first, so n8n gets its URL) ---
+# The quick-tunnel URL changes on every start: read it from the log, write it to
+# WEBHOOK_URL in .env, and use it for this n8n start.
+if ($Tunnel -and -not $NoN8n) {
+    $logDir = Join-Path $Root '.local'
+    New-Item -ItemType Directory -Force $logDir | Out-Null
+    $tunnelLog = Join-Path $logDir 'tunnel.log'
+    Remove-Item $tunnelLog -ErrorAction SilentlyContinue
+    Start-Process powershell -ArgumentList '-NoExit', '-Command',
+        "`$Host.UI.RawUI.WindowTitle='cloudflared tunnel'; cloudflared tunnel --no-autoupdate --url http://localhost:5678 --logfile `"$tunnelLog`""
+    Write-Host "tunnel starting      -> waiting for its public URL..."
+    $url = $null
+    for ($i = 0; $i -lt 30 -and -not $url; $i++) {
+        Start-Sleep -Seconds 2
+        if (Test-Path $tunnelLog) {
+            $m = Select-String -Path $tunnelLog -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1
+            if ($m) { $url = $m.Matches[0].Value + '/' }
+        }
+    }
+    if (-not $url) { throw "Tunnel did not report a URL within 60 s. Check the 'cloudflared tunnel' window." }
+    $env:WEBHOOK_URL = $url
+    $lines = Get-Content $envFile
+    if ($lines -match '^WEBHOOK_URL=') { $lines = $lines -replace '^WEBHOOK_URL=.*', "WEBHOOK_URL=$url" }
+    else { $lines += "WEBHOOK_URL=$url" }
+    [IO.File]::WriteAllLines($envFile, [string[]]$lines)   # UTF-8 without BOM
+    Write-Host "tunnel ready         -> $url (saved to .env as WEBHOOK_URL)"
+}
+
 # --- Settings shared with docker-compose.yml --------------------------------
 $env:GENERIC_TIMEZONE = 'Asia/Kolkata'
 $env:TZ = 'Asia/Kolkata'
@@ -35,6 +64,9 @@ $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false'
 $env:N8N_RUNNERS_ENABLED = 'true'
 $env:MEDIA_PREP_URL = 'http://localhost:8000'
 if (-not $env:WEBHOOK_URL) { $env:WEBHOOK_URL = 'http://localhost:5678/' }
+# Keep the editor (and the Google OAuth redirect URL) on localhost: the quick-tunnel
+# URL changes on every restart, which would break the redirect registered in Google Cloud.
+if (-not $env:N8N_EDITOR_BASE_URL) { $env:N8N_EDITOR_BASE_URL = 'http://localhost:5678' }
 
 # media-prep working files live in a gitignored folder inside the repo
 $env:MEDIA_DATA_DIR = Join-Path $Root '.local\media-data'
@@ -64,9 +96,3 @@ if (-not $NoN8n) {
     Write-Host "n8n starting         -> http://localhost:5678  (WEBHOOK_URL=$env:WEBHOOK_URL)"
 }
 
-# --- optional Cloudflare quick tunnel ----------------------------------------
-if ($Tunnel) {
-    Start-Process powershell -ArgumentList '-NoExit', '-Command',
-        "`$Host.UI.RawUI.WindowTitle='cloudflared tunnel'; cloudflared tunnel --no-autoupdate --url http://localhost:5678"
-    Write-Host "tunnel starting      -> copy the https://*.trycloudflare.com URL from its window into WEBHOOK_URL in .env, then restart n8n"
-}
