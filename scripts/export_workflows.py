@@ -24,6 +24,8 @@ WORKFLOWS = {
     "ActionLoop01Intk": "01_intake.json",
     "ActionLoop02Trsc": "02_transcribe_extract.json",
     "ActionLoop03Aprv": "03_approval_actions.json",
+    "ActionLoop04Dgst": "04_daily_digest.json",
+    "ActionLoop99Errh": "99_error_handler.json",
 }
 
 KEEP = ["id", "name", "nodes", "connections", "settings", "pinData", "tags"]

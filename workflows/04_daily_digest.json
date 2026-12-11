@@ -1,0 +1,186 @@
+{
+  "id": "ActionLoop04Dgst",
+  "name": "04 Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "38867a5a-7ef0-5cc6-9db6-9430b84234c0",
+      "name": "Every day 9:00 IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "73112d86-cb9e-5634-8909-3709e4fb4692",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Notion filter: not Done and due today or earlier (IST).\nconst today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());\nreturn [{ json: { today, query: {\n  page_size: 100,\n  filter: { and: [\n    { property: 'Status', status: { does_not_equal: 'Done' } },\n    { property: 'Due', date: { on_or_before: today } },\n  ] },\n  sorts: [{ property: 'Due', direction: 'ascending' }],\n} } }];\n"
+      },
+      "id": "20a84555-a129-5ca9-8174-8393cb85fc24",
+      "name": "Build query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.notion.com/v1/databases/{{ $env.NOTION_ACTIONS_DB_ID }}/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.query) }}",
+        "options": {}
+      },
+      "id": "1d580095-6e7a-5de6-a7e6-843f87b47ca0",
+      "name": "Notion: open items due",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "LUrqn0UbSMfVWQK1",
+          "name": "Notion account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Group the open items into overdue and due today, then by owner.\nconst today = $('Build query').first().json.today;\nconst res = $input.first().json;\nconst text = (p) => (p?.title || p?.rich_text || []).map((t) => t.plain_text).join('');\nconst items = (res.results || []).map((pg) => ({\n  task: text(pg.properties.Task) || '(untitled)',\n  owner: text(pg.properties.Owner) || 'No owner',\n  due: pg.properties.Due?.date?.start?.slice(0, 10),\n  priority: pg.properties.Priority?.select?.name || '',\n  status: pg.properties.Status?.status?.name || '',\n  url: pg.url,\n}));\nconst day = (d) => new Date(d + 'T12:00:00+05:30').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });\nconst late = (d) => Math.round((Date.parse(today) - Date.parse(d)) / 86400000);\nconst pr = { high: '🔴', medium: '🟡', low: '⚪' };\nconst section = (title, list, showLate) => {\n  if (!list.length) return [];\n  const byOwner = {};\n  list.forEach((i) => (byOwner[i.owner] ||= []).push(i));\n  const out = [title];\n  for (const owner of Object.keys(byOwner).sort((a, b) => (a === 'No owner') - (b === 'No owner') || a.localeCompare(b))) {\n    out.push(`👤 ${owner}`);\n    for (const i of byOwner[owner]) {\n      const when = showLate ? ` (due ${day(i.due)}, ${late(i.due)} day${late(i.due) === 1 ? '' : 's'} late)` : '';\n      out.push(`  ${pr[i.priority] || '•'} ${i.task}${when}${i.status === 'Doing' ? ' · doing' : ''}\\n     ${i.url}`);\n    }\n  }\n  return [...out, ''];\n};\nconst overdue = items.filter((i) => i.due < today);\nconst dueToday = items.filter((i) => i.due === today);\nconst lines = [`☀️ ActionLoop digest for ${day(today)}`, ''];\nif (!items.length) lines.push('Nothing overdue or due today. 🎉');\nelse {\n  lines.push(`${overdue.length} overdue · ${dueToday.length} due today`, '');\n  lines.push(...section('⏰ Overdue', overdue, true), ...section('📌 Due today', dueToday, false));\n}\nif (res.has_more) lines.push('(showing the first 100; open Notion for the rest)');\nlet msg = lines.join('\\n').trim();\nif (msg.length > 4000) msg = msg.slice(0, 3980) + '\\n…';\nreturn [{ json: { text: msg, overdue: overdue.length, due_today: dueToday.length } }];\n"
+      },
+      "id": "57700d51-b94d-5232-bb07-5cdea42311fa",
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "b54044fd-35fa-57bb-b46a-d8b21bef99d8",
+      "name": "Telegram: send digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "srjryMEhXsEXhk1W",
+          "name": "ActionLoop Telegram"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day 9:00 IST": {
+      "main": [
+        [
+          {
+            "node": "Build query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Build query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build query": {
+      "main": [
+        [
+          {
+            "node": "Notion: open items due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: open items due": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Telegram: send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "errorWorkflow": "ActionLoop99Errh",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}

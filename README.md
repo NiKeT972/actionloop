@@ -4,7 +4,7 @@
 
 ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
 
-> Status: Phases 0–4 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction, Telegram approval with Notion / Gmail draft / Calendar actions and a run log). Phase 5 (daily digest and error handler) next.
+> Status: Phases 0–5 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction, Telegram approval with Notion / Gmail draft / Calendar actions and a run log, daily digest and error alerts). Phase 6 (samples and evaluation) next.
 
 ## Architecture
 
@@ -66,8 +66,10 @@ Also: message @userinfobot on Telegram to get your chat id and put it in `.env` 
 - Create a second folder called `ActionLoop Archive` (not inside the Inbox) and put its ID (the end of its URL) in `.env` as `DRIVE_ARCHIVE_FOLDER_ID`. Recordings from Telegram and the form, and their transcripts, are saved there.
 
 ### 6. Import the workflows
-n8n → Workflows → Import from file → each file in `workflows/`, then set `99_error_handler` as the error workflow in each workflow's settings. Or from the command line (with n8n's Node on `PATH`; import them in the order below, because each workflow calls the next):
+n8n → Workflows → Import from file → each file in `workflows/`. The exported workflows already name `99 Error Handler` as their error workflow. Or from the command line (with n8n's Node on `PATH`; import them in the order below, because each workflow calls the next):
 ```powershell
+n8n import:workflow --input=workflows\99_error_handler.json
+n8n import:workflow --input=workflows\04_daily_digest.json
 n8n import:workflow --input=workflows\03_approval_actions.json
 n8n import:workflow --input=workflows\02_transcribe_extract.json
 n8n import:workflow --input=workflows\01_intake.json
@@ -147,6 +149,16 @@ every final outcome → one row in the "ActionLoop – Run Log" sheet
 
 Tested with the sample meeting: one Edit round (owner change and a dropped item), then Approve → 1 Notion meeting + 5 action items, a Gmail draft "Recap and next steps: FreshMart app sprint sync (10 Dec)", a Calendar event on Wed 16 Dec 11:00 IST and a run-log row.
 
+## Daily digest and error alerts (`04_daily_digest`, `99_error_handler`)
+- **Digest:** every day at 9:00 IST, `04` queries the Notion Action Items database for items that are not Done and are due today or earlier, and sends one Telegram message: counts, then ⏰ Overdue (with days late) and 📌 Due today, grouped by owner, with priority dots and a Notion link per item. With nothing due it says so.
+- Run it on demand: open the workflow in n8n and click **Execute workflow**, or from the command line (while n8n is running, so the task runner needs another port):
+  ```powershell
+  $env:N8N_RUNNERS_BROKER_PORT = '5690'; n8n execute --id=ActionLoop04Dgst
+  ```
+- **Error alerts:** `99` is the error workflow of `01`–`04`. Any failed run (including the extraction's Stop and Error after two invalid outputs) sends a Telegram alert with the workflow name, the failing node, the error message and details, the execution ID and a link to that execution in the editor.
+
+Tested: the digest listed the two sample items due today, and a fake "recording" (a text file) made `02` fail at media-prep, which produced the alert "02 Transcribe & Extract / media-prep: chunk audio / ffmpeg failed … Invalid data found when processing input".
+
 ## Run without Docker (Windows)
 n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.
 
@@ -217,4 +229,4 @@ docs/                diagrams, screenshots, demo
 ## Known limitations
 - Whisper doesn't label speakers, so owners are inferred from names said in the meeting. Mis-heard words at the start of a line can look like names (in the TTS sample Whisper hears "Meree"); owners can be corrected in the Telegram Edit step.
 - Groq's free tier has rate limits; long meetings are chunked to stay within them.
-- Runs locally; the Telegram webhook needs the tunnel.
+- Runs locally; the Telegram webhook and the approval form need the tunnel, and the 9:00 digest only runs if n8n is running at that time.

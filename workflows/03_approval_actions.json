@@ -1034,7 +1034,8 @@
     "executionOrder": "v1",
     "timezone": "Asia/Kolkata",
     "saveManualExecutions": true,
-    "callerPolicy": "workflowsFromSameOwner"
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "ActionLoop99Errh"
   },
   "pinData": {},
   "tags": [],
