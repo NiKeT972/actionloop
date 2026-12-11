@@ -1,6 +1,6 @@
 # Notion setup
 
-Create two databases in one Notion page called **ActionLoop**, then share that page with your Notion integration (••• → Connections → add your integration).
+Create two databases in one Notion page called **ActionLoop**, then give your Notion connection access to that page (Developer connections → your connection → Content access → add the page).
 
 ## 1. Meetings
 
@@ -14,7 +14,7 @@ Create two databases in one Notion page called **ActionLoop**, then share that p
 | Attendees | Text | Comma-separated names |
 | Recording | URL | Drive link to the recording |
 | Transcript | URL | Drive link to the transcript .txt |
-| Source | Select | drive, telegram, form |
+| Source | Select | drive, telegram, form, test |
 | Run ID | Text | n8n execution id, for tracing |
 
 ## 2. Action Items
@@ -29,5 +29,6 @@ Create two databases in one Notion page called **ActionLoop**, then share that p
 | Meeting | Relation → Meetings | |
 | Source Quote | Text | Exact words from the transcript |
 | Verified | Checkbox | Quote found in the transcript |
+| Run ID | Text | Run that created it |
 
-After creating them, copy each database ID from its URL (the 32-character part before `?v=`) into the n8n workflows where marked `NOTION_MEETINGS_DB` and `NOTION_ACTIONS_DB`.
+After creating them, copy each database ID from its URL (the 32-character part before `?v=`) into `.env` as `NOTION_MEETINGS_DB_ID` and `NOTION_ACTIONS_DB_ID`, then restart n8n. Make the Meeting relation two-way (it adds an `Action Items` column to Meetings).

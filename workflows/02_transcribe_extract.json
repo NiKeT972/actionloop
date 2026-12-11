@@ -555,7 +555,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Merge the parts, drop duplicates, check every source_quote against the transcript,\n// and produce the final extraction for the approval step.\nconst parts = $input.all().map((i) => i.json).sort((a, b) => a.part_index - b.part_index);\nconst run = parts[0].run;\nconst transcript = $('Merge transcript').first().json.transcript_plain;\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript);\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n// ---- merge parts\nconst all = { attendees: [], decisions: [], action_items: [], open_questions: [], summaries: [], follow_ups: [], titles: [] };\nfor (const p of parts) {\n  const d = p.data;\n  all.titles.push(d.meeting_title);\n  all.summaries.push(d.summary);\n  all.attendees.push(...d.attendees);\n  all.decisions.push(...d.decisions);\n  all.action_items.push(...d.action_items);\n  all.open_questions.push(...d.open_questions);\n  if (d.follow_up_meeting?.needed) all.follow_ups.push(d.follow_up_meeting);\n}\n\nconst attendees = [];\nfor (const a of all.attendees) {\n  const hit = attendees.find((x) => norm(x.name) === norm(a.name));\n  if (!hit) attendees.push({ name: a.name, email: a.email || null });\n  else if (!hit.email && a.email) hit.email = a.email;\n}\nconst known = (run.attendees || []).map((a) => a.email).filter(Boolean);\nfor (const email of known) if (!attendees.some((a) => (a.email || '').toLowerCase() === email.toLowerCase())) attendees.push({ name: email.split('@')[0], email });\n\nconst sameOwner = (a, b) => !a.owner || !b.owner || norm(a.owner) === norm(b.owner);\nconst items = [];\nfor (const it of all.action_items) {\n  const dup = items.find((x) => sameOwner(x, it) && (jaccard(x.task, it.task) >= 0.6 || norm(x.source_quote) === norm(it.source_quote)));\n  if (!dup) { items.push({ ...it }); continue; }\n  dup.owner = dup.owner || it.owner;\n  dup.due_date = dup.due_date || it.due_date;\n  if (['high', 'medium', 'low'].indexOf(it.priority) < ['high', 'medium', 'low'].indexOf(dup.priority)) dup.priority = it.priority;\n}\nconst decisions = [];\nfor (const d of all.decisions) if (!decisions.some((x) => jaccard(x.decision, d.decision) >= 0.6)) decisions.push({ ...d });\nconst openQuestions = [...new Set(all.open_questions.map((q) => q.trim()).filter(Boolean))];\n\n// ---- verify quotes\nlet unverified = 0;\nfor (const x of [...items, ...decisions]) {\n  x.quote_score = quoteScore(x.source_quote);\n  x.verified = x.quote_score >= 0.85;\n  if (!x.verified) unverified++;\n}\n\nconst extraction = {\n  meeting_title: run.auto_title ? all.titles[0] : run.title,\n  meeting_date: run.date,\n  attendees,\n  summary: parts.length === 1 ? all.summaries[0] : all.summaries.join(' '),\n  decisions,\n  action_items: items,\n  open_questions: openQuestions,\n  follow_up_meeting: all.follow_ups[0] || { needed: false, proposed_datetime: null, agenda: null },\n};\n\nconst usage = parts.reduce((acc, p) => ({\n  prompt_tokens: acc.prompt_tokens + (p.usage?.prompt_tokens || 0),\n  completion_tokens: acc.completion_tokens + (p.usage?.completion_tokens || 0),\n}), { prompt_tokens: 0, completion_tokens: 0 });\n\nreturn [{\n  json: {\n    run_id: run.run_id,\n    source: run.source,\n    extraction,\n    checks: {\n      action_items: items.length,\n      decisions: decisions.length,\n      unverified_quotes: unverified,\n      parts: parts.length,\n      retried_parts: parts.filter((p) => p.attempt === 2).length,\n    },\n    links: { transcript: run.transcript_link, recording: run.recording_link },\n    meta: {\n      audio_minutes: run.audio_minutes,\n      chunk_count: run.chunk_count,\n      whisper_model: $env.GROQ_WHISPER_MODEL,\n      llm_model: $env.GROQ_LLM_MODEL,\n      llm_usage: usage,\n      started_at: run.started_at,\n      extracted_at: new Date().toISOString(),\n      seconds_so_far: Math.round((Date.now() - Date.parse(run.started_at)) / 1000),\n      telegram: run.telegram,\n    },\n  },\n}];\n"
+        "jsCode": "// Merge the parts, drop duplicates, check every source_quote against the transcript,\n// and produce the final extraction for the approval step.\nconst parts = $input.all().map((i) => i.json).sort((a, b) => a.part_index - b.part_index);\nconst run = parts[0].run;\nconst transcript = $('Merge transcript').first().json.transcript_plain;\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript);\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n// ---- merge parts\nconst all = { attendees: [], decisions: [], action_items: [], open_questions: [], summaries: [], follow_ups: [], titles: [] };\nfor (const p of parts) {\n  const d = p.data;\n  all.titles.push(d.meeting_title);\n  all.summaries.push(d.summary);\n  all.attendees.push(...d.attendees);\n  all.decisions.push(...d.decisions);\n  all.action_items.push(...d.action_items);\n  all.open_questions.push(...d.open_questions);\n  if (d.follow_up_meeting?.needed) all.follow_ups.push(d.follow_up_meeting);\n}\n\nconst attendees = [];\nfor (const a of all.attendees) {\n  const hit = attendees.find((x) => norm(x.name) === norm(a.name));\n  if (!hit) attendees.push({ name: a.name, email: a.email || null });\n  else if (!hit.email && a.email) hit.email = a.email;\n}\nconst known = (run.attendees || []).map((a) => a.email).filter(Boolean);\nfor (const email of known) if (!attendees.some((a) => (a.email || '').toLowerCase() === email.toLowerCase())) attendees.push({ name: email.split('@')[0], email });\n\nconst sameOwner = (a, b) => !a.owner || !b.owner || norm(a.owner) === norm(b.owner);\nconst items = [];\nfor (const it of all.action_items) {\n  const dup = items.find((x) => sameOwner(x, it) && (jaccard(x.task, it.task) >= 0.6 || norm(x.source_quote) === norm(it.source_quote)));\n  if (!dup) { items.push({ ...it }); continue; }\n  dup.owner = dup.owner || it.owner;\n  dup.due_date = dup.due_date || it.due_date;\n  if (['high', 'medium', 'low'].indexOf(it.priority) < ['high', 'medium', 'low'].indexOf(dup.priority)) dup.priority = it.priority;\n}\nconst decisions = [];\nfor (const d of all.decisions) if (!decisions.some((x) => jaccard(x.decision, d.decision) >= 0.6)) decisions.push({ ...d });\nconst openQuestions = [...new Set(all.open_questions.map((q) => q.trim()).filter(Boolean))];\n\n// ---- verify quotes\nlet unverified = 0;\nfor (const x of [...items, ...decisions]) {\n  x.quote_score = quoteScore(x.source_quote);\n  x.verified = x.quote_score >= 0.85;\n  if (!x.verified) unverified++;\n}\n\nconst extraction = {\n  meeting_title: run.auto_title ? all.titles[0] : run.title,\n  meeting_date: run.date,\n  attendees,\n  summary: parts.length === 1 ? all.summaries[0] : all.summaries.join(' '),\n  decisions,\n  action_items: items,\n  open_questions: openQuestions,\n  follow_up_meeting: all.follow_ups[0] || { needed: false, proposed_datetime: null, agenda: null },\n};\n\nconst usage = parts.reduce((acc, p) => ({\n  prompt_tokens: acc.prompt_tokens + (p.usage?.prompt_tokens || 0),\n  completion_tokens: acc.completion_tokens + (p.usage?.completion_tokens || 0),\n}), { prompt_tokens: 0, completion_tokens: 0 });\n\nreturn [{\n  json: {\n    run_id: run.run_id,\n    source: run.source,\n    extraction,\n    checks: {\n      action_items: items.length,\n      decisions: decisions.length,\n      unverified_quotes: unverified,\n      parts: parts.length,\n      retried_parts: parts.filter((p) => p.attempt === 2).length,\n    },\n    links: { transcript: run.transcript_link, recording: run.recording_link },\n    meta: {\n      audio_minutes: run.audio_minutes,\n      chunk_count: run.chunk_count,\n      whisper_model: $env.GROQ_WHISPER_MODEL,\n      llm_model: $env.GROQ_LLM_MODEL,\n      llm_usage: usage,\n      started_at: run.started_at,\n      extracted_at: new Date().toISOString(),\n      seconds_so_far: Math.round((Date.now() - Date.parse(run.started_at)) / 1000),\n      telegram: run.telegram,\n    },\n    transcript_plain: transcript,\n  },\n}];\n"
       },
       "id": "7decd66e-d477-5c58-a313-c8ae890040d4",
       "name": "Finalise and verify quotes",
@@ -568,52 +568,23 @@
     },
     {
       "parameters": {
-        "jsCode": "// Phase 3 preview on Telegram (Phase 4 replaces this with Approve / Edit / Reject).\nconst r = $input.first().json;\nconst x = r.extraction;\nconst lines = [\n  `🧾 ${x.meeting_title} (${x.meeting_date})`,\n  '',\n  x.summary,\n  '',\n  `✅ Action items (${x.action_items.length}):`,\n  ...x.action_items.map((a, i) => `${i + 1}. ${a.task} | ${a.owner || 'no owner'} | ${a.due_date || 'no date'} | ${a.priority}${a.verified ? '' : ' | ⚠️ unverified'}`),\n];\nif (x.decisions.length) lines.push('', `📌 Decisions (${x.decisions.length}):`, ...x.decisions.map((d) => `• ${d.decision}${d.verified ? '' : ' (⚠️ unverified)'}`));\nif (x.open_questions.length) lines.push('', '❓ Open questions:', ...x.open_questions.map((q) => `• ${q}`));\nif (x.follow_up_meeting.needed) lines.push('', `📅 Follow-up: ${x.follow_up_meeting.proposed_datetime || 'time not set'}${x.follow_up_meeting.agenda ? ' – ' + x.follow_up_meeting.agenda : ''}`);\nlines.push('', `📝 Transcript: ${r.links.transcript}`, `⏱ ${r.meta.audio_minutes} min audio, ${r.meta.seconds_so_far}s to process · run ${r.run_id}`);\nlet text = lines.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { ...r, preview_text: text } }];\n"
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ActionLoop03Aprv",
+          "cachedResultName": "03 Approval & Actions"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
       },
-      "id": "a8bc526b-0f47-5b52-9780-4cfafcad0749",
-      "name": "Build preview",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "f2f82601-7471-5c03-a947-b01f1183cfc1",
+      "name": "Run 03 Approval & Actions",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
       "position": [
         2000,
-        460
-      ]
-    },
-    {
-      "parameters": {
-        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
-        "text": "={{ $json.preview_text }}",
-        "additionalFields": {
-          "appendAttribution": false,
-          "disable_web_page_preview": true
-        }
-      },
-      "id": "110aafb6-60dd-500f-bd6d-1614d96b90ae",
-      "name": "Telegram: extraction preview",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        2200,
-        460
-      ],
-      "credentials": {
-        "telegramApi": {
-          "id": "srjryMEhXsEXhk1W",
-          "name": "ActionLoop Telegram"
-        }
-      },
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// Output for the approval workflow (Phase 4).\nreturn [{ json: $('Finalise and verify quotes').first().json }];\n"
-      },
-      "id": "1319cec3-ddd7-5b56-9206-3468f785a272",
-      "name": "Extraction result",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2400,
         460
       ]
     }
@@ -897,29 +868,7 @@
       "main": [
         [
           {
-            "node": "Build preview",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build preview": {
-      "main": [
-        [
-          {
-            "node": "Telegram: extraction preview",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Telegram: extraction preview": {
-      "main": [
-        [
-          {
-            "node": "Extraction result",
+            "node": "Run 03 Approval & Actions",
             "type": "main",
             "index": 0
           }
