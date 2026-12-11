@@ -1,0 +1,130 @@
+{
+  "run_id": "20261208-eval-62",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "Republic Day campaign planning",
+    "meeting_date": "2026-12-08",
+    "attendees": [
+      {
+        "name": "Ishan",
+        "email": null
+      },
+      {
+        "name": "Arjun",
+        "email": null
+      },
+      {
+        "name": "Pooja",
+        "email": null
+      }
+    ],
+    "summary": "The meeting reviewed Diwali sale performance and planned the upcoming Republic Day campaign. The team noted strong Instagram and Meta ad results and decided to drop Twitter ads. Action items include Ishan sharing Diwali campaign numbers, designing a hero banner by next Monday, writing Instagram captions by Thursday, obtaining budget approval by month‑end, and Pooja contacting three micro‑influencers. The Republic Day budget was set at 5 lakh, with the split to be configured by Friday. A follow‑up meeting was scheduled for Friday at 11 am to review banner options and captions. The referral offer idea remains an open question.",
+    "decisions": [
+      {
+        "decision": "Drop Twitter ads for Republic Day campaign",
+        "source_quote": "Agreed. Let's drop the Twitter ads completely.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Republic Day budget is 5 lakh",
+        "source_quote": "Ok, so decided. Republic Day budget is 5 lakh and we drop Twitter ads.",
+        "quote_score": 0.985,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Share the full Diwali campaign numbers",
+        "owner": "Ishan",
+        "due_date": "2026-12-08",
+        "due_phrase": "by EOD today",
+        "priority": "medium",
+        "source_quote": "Ishan, can you share the full Diwali campaign numbers with me? I need them for the founders.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Design the hero banner and share two options",
+        "owner": null,
+        "due_date": "2026-12-14",
+        "due_phrase": "by next Monday",
+        "priority": "medium",
+        "source_quote": "I'll design the hero banner by next Monday. I'll share two options.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Write Instagram captions for 10 posts",
+        "owner": null,
+        "due_date": "2026-12-10",
+        "due_phrase": "Thursday tak",
+        "priority": "medium",
+        "source_quote": "10 posts Main das Instagram captions Thursday tak likh doongi",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Obtain budget approval from the founders",
+        "owner": null,
+        "due_date": "2026-12-31",
+        "due_phrase": "by the end of this month",
+        "priority": "medium",
+        "source_quote": "I get the budget approval from the founders by the end of this month",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Reach out to three micro influencers",
+        "owner": "Pooja",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "low",
+        "source_quote": "Pooja, can you reach out to three micro influencers?",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      }
+    ],
+    "open_questions": [
+      "Should we also do a referral offer?"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-12-11T11:00:00+05:30",
+      "when_phrase": "Friday at 11 am",
+      "agenda": "review the banner options and the captions"
+    }
+  },
+  "checks": {
+    "action_items": 5,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0,
+    "dates_set_by_rules": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 5.13,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2606,
+      "completion_tokens": 2502
+    },
+    "started_at": "2026-12-11T14:42:37.833Z",
+    "extracted_at": "2026-12-11T14:42:46.894Z",
+    "seconds_so_far": 9,
+    "telegram": null
+  }
+}

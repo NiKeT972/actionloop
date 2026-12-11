@@ -159,6 +159,29 @@ Tested with the sample meeting: one Edit round (owner change and a dropped item)
 
 Tested: the digest listed the two sample items due today, and a fake "recording" (a text file) made `02` fail at media-prep, which produced the alert "02 Transcribe & Extract / media-prep: chunk audio / ffmpeg failed … Invalid data found when processing input".
 
+## Evaluation (`eval/`)
+Five scripted meetings in `samples/scripts/` (Indian startup settings, 3–5 speakers, deadlines like "kal tak", "parso tak", "agle hafte", "mahine ke end tak", "next Wednesday") are turned into audio with a different TTS voice per speaker. Each has a hand-written answer key in `eval/expected/`, where conditional or borderline tasks are marked optional, so including or skipping them is neither rewarded nor penalised.
+
+```powershell
+python samples/generate_audio.py --all   # once
+python eval/score.py                     # runs every sample through 02 (eval mode) and scores it
+python eval/score.py --no-run            # re-score the saved outputs
+```
+The `98 Eval Runner` webhook (token in `EVAL_TOKEN`) runs `02` in eval mode: no Drive uploads and no approval message. Task matching is fuzzy (word overlap + sequence similarity ≥ 0.5); owner and due-date accuracy are measured on matched items. Every miss, extra item and wrong owner or date is listed in [`eval/results.md`](eval/results.md).
+
+<!-- EVAL:START -->
+Models: `whisper-large-v3-turbo` + `openai/gpt-oss-120b`. Scored 2026-12-11 20:14 IST. Action-item F1: **0.88**.
+
+| Meeting | Audio | Time | Items (pred / expected) | Precision | Recall | Owner acc. (all) | Owner acc. (name said nearby) | Due-date acc. | Decisions | Follow-up | Quotes verified |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 01_sprint_sync | 6.06 min | 40 s | 11 / 5 | 83% | 100% | 60% | 50% | 100% | 2/3 | ✅ | 100% |
+| 02_series_a_prep | 6.54 min | 10 s | 9 / 6 | 62% | 83% | 40% | 67% | 100% | 3/3 | ✅ | 100% |
+| 03_outage_escalation | 5.56 min | 11 s | 6 / 5 | 100% | 100% | 40% | 100% | 100% | 2/2 | ✅ | 100% |
+| 04_campaign_planning | 5.13 min | 9 s | 5 / 6 | 100% | 83% | 40% | 100% | 100% | 2/2 | ✅ | 100% |
+| 05_q1_roadmap | 10.26 min | 20 s | 16 / 10 | 83% | 100% | 20% | 50% | 90% | 3/3 | ✅ | 100% |
+| **All (5)** | 33.5 min | | 47 / 32 | **83%** | **94%** | **37%** | **73%** | **97%** | 12/13 | 5/5 | 100% |
+<!-- EVAL:END -->
+
 ## Run without Docker (Windows)
 n8n and media-prep run directly on Windows; `docker-compose.yml` is only needed if you prefer Docker.
 

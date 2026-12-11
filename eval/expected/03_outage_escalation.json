@@ -1,0 +1,58 @@
+{
+  "sample": "03_outage_escalation",
+  "meeting_date": "2026-12-02",
+  "action_items": [
+    {
+      "task": "Add database connection pool alerts",
+      "owner": "Rohan",
+      "due_date": "2026-12-07",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Email Zestyfoods an apology and the ETA",
+      "owner": "Meera",
+      "due_date": "2026-12-02",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Write the incident postmortem",
+      "owner": "Aditya",
+      "due_date": "2026-12-03",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Share the list of affected customers with finance",
+      "owner": "Meera",
+      "due_date": "2026-12-04",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Run a load test on the order service",
+      "owner": "Aditya",
+      "due_date": "2026-12-11",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Inform finance about the one week credit",
+      "owner": "Rohan",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Check the SLA penalty clause with legal",
+      "owner": "Rohan",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    }
+  ],
+  "decisions": [
+    "Give affected customers one week of credit",
+    "Freeze deploys to the order service till Friday"
+  ],
+  "follow_up": {
+    "needed": false,
+    "datetime": null
+  }
+}

@@ -1,0 +1,38 @@
+# title: Republic Day campaign planning
+# date: 2026-12-08
+# voices: Kavya=en-IN-NeerjaExpressiveNeural, Arjun=hi-IN-MadhurNeural, Ishaan=en-IN-PrabhatNeural, Pooja=hi-IN-SwaraNeural
+Kavya: Hi team. Today we have two things. A quick look back at the Diwali sale, and then planning for the Republic Day campaign.
+Ishaan: Diwali numbers first then. Overall it went well. Revenue was up about forty percent compared to last year's Diwali.
+Kavya: Nice. Where did most of it come from?
+Ishaan: Instagram and Meta ads did most of the work. Twitter ads were almost useless. We spent around one lakh on Twitter and got maybe twenty orders.
+Kavya: That's terrible. Ishaan, can you share the full Diwali campaign numbers with me? I need them for the founders.
+Ishaan: Sure, I'll share the Diwali campaign numbers with you by EOD today.
+Pooja: One thing from Diwali that worked really well was the short videos. The reels got almost three times the reach of static posts.
+Kavya: Interesting. Do we have the budget to shoot more reels?
+Pooja: We can shoot them in house. Arjun and I did most of the Diwali ones on a phone.
+Arjun: Yes, the setup is simple. A ring light and a clean background.
+Kavya: Thanks. Okay, Republic Day. The sale starts on twenty third January. What's the creative plan?
+Arjun: For design, I'm thinking a tricolour theme but not too loud. Clean, with our product shots in front.
+Kavya: Sounds good. When can I see the hero banner?
+Arjun: I'll design the hero banner by next Monday. I'll share two options.
+Kavya: Two options is good.
+Pooja: For content, I was planning a series of Instagram posts in the week before the sale.
+Kavya: How many?
+Pooja: Ten posts. Main dus Instagram captions Thursday tak likh dungi. Then Arjun can match the visuals.
+Arjun: Works for me.
+Kavya: Now budget. Ishaan, what are you thinking?
+Ishaan: I'd say five lakh total for Republic Day. Most of it on Meta, some on Google search.
+Kavya: Five lakh is fine. And no Twitter this time.
+Ishaan: Agreed. Let's drop the Twitter ads completely.
+Kavya: Okay, so decided. Republic Day budget is five lakh, and we drop Twitter ads.
+Ishaan: I'll set up the Meta ads budget split by Friday. I'll also set up the tracking pixels again, some of them broke after the website update.
+Kavya: Good catch on the pixels. Now, five lakh still needs approval from the founders.
+Ishaan: Will they approve?
+Kavya: I think so, after they see the Diwali numbers. I'll get the budget approval from the founders by the end of this month. Mahine ke end tak.
+Pooja: One more idea. Micro influencers. Last time a small fitness creator got us more orders than a big celebrity post.
+Kavya: Yes, I liked that. Pooja, can you reach out to three micro influencers? No rush on this one.
+Pooja: Sure, I'll reach out to three micro influencers.
+Arjun: Should we also do a referral offer? Like, refer a friend and both get two hundred rupees off.
+Kavya: Hmm, I'm not sure. It worked for some brands but it also brings a lot of fake accounts. Let's keep that as an open question for now.
+Ishaan: I can pull some data on referral fraud from other D2C brands if needed.
+Kavya: Maybe later. Okay. Let's meet again on Friday at eleven a m to review the banner options and the captions. Thanks everyone.

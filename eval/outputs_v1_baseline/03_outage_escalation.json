@@ -1,0 +1,124 @@
+{
+  "run_id": "20261202-eval-36",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "Zestyfoods outage escalation",
+    "meeting_date": "2026-12-02",
+    "attendees": [
+      {
+        "name": "Meera",
+        "email": null
+      },
+      {
+        "name": "Aditya",
+        "email": null
+      }
+    ],
+    "summary": "The team met to address the recent Zestyfoods outage that lasted two hours during dinner time. They identified the root cause as a saturated database connection pool and agreed on immediate customer communication. Decisions were made to grant affected restaurants one week of credit and to freeze all order‑service deployments until Friday. Action items include adding pool alerts, sending an apology email, completing a post‑mortem, sharing the affected‑customer list with Finance, and running a load test before the next promotion. The group will track progress on Slack and monitor SLA implications. No further meeting was scheduled.",
+    "decisions": [
+      {
+        "decision": "Give affected customers one week of credit",
+        "source_quote": "Ok, decided. We give the affected customers one week of credit. I'll inform Finance.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Freeze all deploys to the order service till Friday",
+        "source_quote": "Let's freeze all deploys to the order service till Friday.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Add database connection pool alerts",
+        "owner": null,
+        "due_date": "2026-12-07",
+        "priority": "high",
+        "source_quote": "I add database connection pool alerts by Monday I take that myself",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Email Zestyfoods an apology and ETA",
+        "owner": "Meera",
+        "due_date": "2026-12-02",
+        "priority": "high",
+        "source_quote": "I'll email Zestyfoods an apology and the ETA right after this call. Today itself.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Write incident post-mortem with timeline and root cause",
+        "owner": "Aditya",
+        "due_date": "2026-12-03",
+        "priority": "high",
+        "source_quote": "I write the incident post by tomorrow with the timeline and root cause",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Share list of affected customers with Finance",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "priority": "medium",
+        "source_quote": "I'll share the list of affected customers with finance by Friday.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Run a half‑day load test on the order service",
+        "owner": null,
+        "due_date": "2026-12-11",
+        "priority": "medium",
+        "source_quote": "I run a load test on the order service half day next week once the post is done",
+        "quote_score": 0.94,
+        "verified": true
+      },
+      {
+        "task": "Freeze all deploys to the order service until Friday",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "priority": "high",
+        "source_quote": "Let's freeze all deploys to the order service till Friday.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "open_questions": [
+      "How big will the New Year promotion be?",
+      "Does our SLA penalty apply here?"
+    ],
+    "follow_up_meeting": {
+      "needed": false,
+      "proposed_datetime": null,
+      "agenda": null
+    }
+  },
+  "checks": {
+    "action_items": 6,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 5.56,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2315,
+      "completion_tokens": 3154
+    },
+    "started_at": "2026-12-11T14:28:40.811Z",
+    "extracted_at": "2026-12-11T14:29:01.214Z",
+    "seconds_so_far": 20,
+    "telegram": null
+  }
+}

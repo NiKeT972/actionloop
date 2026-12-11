@@ -1,0 +1,44 @@
+# title: Series A data room prep
+# date: 2026-11-23
+# voices: Ananya=en-IN-NeerjaNeural, Vikram=en-IN-PrabhatNeural, Sneha=hi-IN-SwaraNeural, Kabir=hi-IN-MadhurNeural
+Ananya: Good morning everyone. Let's get started. This is the Series A prep call. We have roughly three weeks before the first partner meetings, so today I want to lock down the data room and who owns what.
+Vikram: Morning. Before we go into the data room, one quick update. Blume and two other funds have asked for the updated numbers. They specifically want October actuals.
+Ananya: Right. Vikram, where is the financial model right now?
+Vikram: It still has September actuals. October books closed only on Friday. I will update the financial model with October actuals by Wednesday.
+Ananya: Wednesday works. Please also add the new hiring plan in the model, the one we discussed last week.
+Vikram: Yes, the hiring plan goes in the same update.
+Ananya: Okay. Now the data room itself. Sneha, what's the status on customer contracts?
+Sneha: So we have signed contracts from eleven customers, but they are spread across email, Drive and two people's laptops. Honestly it's a mess.
+Ananya: Can you pull them together?
+Sneha: Haan, main saare signed customer contracts data room mein daal dungi, parso tak. Day after tomorrow, I promise.
+Ananya: Great. Make one folder per customer, with the contract and the latest order form.
+Sneha: Got it.
+Kabir: What about the product side? Investors always ask to see the product.
+Ananya: Yes. Kabir, can we have a short demo video? Something they can watch before the meeting.
+Kabir: I can do that. I'll record a five minute product demo video, Friday tak. I'll show the dashboard, the mobile app and the reporting module.
+Ananya: Don't show the reporting module. It's still buggy, and the charts load slowly. Show only dashboard and mobile.
+Kabir: Okay, only dashboard and mobile app.
+Vikram: One more thing from my side. The cap table. We have the ESOP pool change and the angel conversion that are not reflected properly.
+Ananya: That's important. Funds will check it line by line.
+Vikram: I'll get the cap table reviewed by our lawyer next week. They are travelling this week, so next week is the earliest.
+Ananya: Fine. Now let's talk about the round. We discussed three options last time. I want us to decide today.
+Vikram: My recommendation is still the middle option. Raise three million dollars, give away around eighteen percent.
+Kabir: I agree. The bigger round will push our valuation conversation too much, and the smaller one doesn't give us enough runway.
+Sneha: Same view.
+Ananya: Okay, decided. We raise three million dollars in this round. And we target closing the round by end of January.
+Vikram: End of January is aggressive but doable, if the data room is ready by mid December.
+Ananya: It will be. Next topic, what we share and what we don't. One fund asked for our churn cohorts.
+Kabir: Our churn cohort data shows the bad quarter from last year. Without context it looks scary.
+Ananya: Then we decide this. We do not share churn cohort data until the fund signs an NDA. After NDA, we share it with a written explanation.
+Vikram: Agreed. I'll keep it out of the main data room.
+Sneha: What about the Dubai pilot? Do we include that revenue in the numbers?
+Ananya: Hmm. That's a good question. The pilot is paid, but it's only one customer and it's not renewed yet.
+Vikram: If we include it, ARR looks eight percent higher. If we exclude it, the story is cleaner.
+Ananya: Let's keep that open for now. I want to ask our existing investors what they think.
+Ananya: Also, I'm sending the deck to Mehta at Blume today. Aaj EOD tak, I will send the deck to Mehta.
+Vikram: Please send the version with the new market size slide.
+Ananya: Yes, the new one.
+Sneha: One small thing. When investors visit the office, we need a proper meeting room. Last time we sat in the pantry.
+Ananya: Sneha, can you book a meeting room for the investor visits? There's no fixed date yet, so whenever you can.
+Sneha: Sure, I'll book a meeting room for the investor visits.
+Ananya: Okay. Let's do a quick check-in again on Thursday at four p m, to see where the data room stands. Thanks everyone.

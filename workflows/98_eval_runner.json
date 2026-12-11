@@ -1,0 +1,90 @@
+{
+  "id": "ActionLoop98Eval",
+  "name": "98 Eval Runner",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "actionloop-eval",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "548052f2-c973-5d6f-94f2-9966d3779f58",
+      "name": "Eval webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2b0c98dd-157c-550e-bb0f-8dc140769d5f"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Eval runner: check the token, build the intake payload with eval=true (02 then skips Drive and approval).\nconst req = $input.first().json;\nconst token = req.headers?.['x-actionloop-eval-token'];\nif (!$env.EVAL_TOKEN || token !== $env.EVAL_TOKEN) throw new Error('Eval runner: missing or wrong x-actionloop-eval-token header');\nconst q = req.query || {};\nconst b = $input.first().binary || {};\nconst key = Object.keys(b)[0];\nif (!key) throw new Error('POST the recording as multipart field \"file\"');\nconst date = q.date || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());\nreturn [{ json: {\n  run_id: `${date.replace(/-/g, '')}-eval-${$execution.id}`, source: 'eval', eval: true,\n  title: q.title || `Meeting ${date}`, date,\n  attendees: String(q.attendees || '').split(',').map((e) => e.trim()).filter(Boolean).map((email) => ({ name: null, email })),\n  file_name: b[key].fileName, mime_type: b[key].mimeType, file_size_bytes: null, source_ref: {}, received_at: new Date().toISOString(),\n}, binary: { file: b[key] } }];\n"
+      },
+      "id": "92e980ec-9d1a-584c-96c4-1a5165a433e6",
+      "name": "Check token, make payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ActionLoop02Trsc",
+          "cachedResultName": "02 Transcribe & Extract"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "22acce9f-b5a2-5251-929e-d1d213f506bb",
+      "name": "Run 02 (eval mode)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Eval webhook": {
+      "main": [
+        [
+          {
+            "node": "Check token, make payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check token, make payload": {
+      "main": [
+        [
+          {
+            "node": "Run 02 (eval mode)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {},
+  "tags": [],
+  "active": false
+}

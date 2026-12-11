@@ -1,0 +1,87 @@
+{
+  "sample": "01_sprint_sync",
+  "meeting_date": "2026-12-10",
+  "action_items": [
+    {
+      "task": "Fix the payment retry bug",
+      "owner": "Rahul",
+      "due_date": "2026-12-11",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Share the demo build with the FreshMart client",
+      "owner": "Arjun",
+      "due_date": "2026-12-14",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Send the updated onboarding designs to Arjun",
+      "owner": "Priya",
+      "due_date": "2026-12-11",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Check the analytics dashboard numbers",
+      "owner": "Rahul",
+      "due_date": "2026-12-18",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Clear the support ticket backlog",
+      "owner": "Arjun",
+      "due_date": "2026-12-16",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Start the onboarding changes after getting the designs",
+      "owner": "Arjun",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Write the release notes for version 2.3",
+      "owner": "Rahul",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Check with the founders about UPI autopay support",
+      "owner": "Priya",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Tag the address autocomplete tickets",
+      "owner": "Arjun",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Plan fixes and handover before the leave",
+      "owner": "Rahul",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Cover urgent production issues during the holidays",
+      "owner": "Arjun",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": true
+    }
+  ],
+  "decisions": [
+    "Move dark mode to January",
+    "Ship version 2.3 on Monday with the demo if the payment fix is in",
+    "Keep supporting Android 9 for now"
+  ],
+  "follow_up": {
+    "needed": true,
+    "datetime": "2026-12-16T11:00:00+05:30"
+  }
+}

@@ -27,7 +27,8 @@ except ImportError:
 import edge_tts
 
 HERE = Path(__file__).resolve().parent
-PAUSE_MS = 450
+PAUSE_MS = 650
+RATE = "-10%"  # a little slower than the default; sounds closer to a real meeting
 
 
 def parse(path):
@@ -48,7 +49,7 @@ async def speak(text, voice, clip, tries=5):
     """The free service drops connections now and then; retry with backoff."""
     for attempt in range(1, tries + 1):
         try:
-            await edge_tts.Communicate(text, voice).save(str(clip))
+            await edge_tts.Communicate(text, voice, rate=RATE).save(str(clip))
             if clip.stat().st_size > 0:
                 return
         except Exception as err:  # noqa: BLE001 - any network/service error is retried

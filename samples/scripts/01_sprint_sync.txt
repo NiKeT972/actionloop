@@ -13,12 +13,30 @@ Arjun: Perfect, I'll start the onboarding changes once I get them.
 Rahul: One more thing. The analytics dashboard numbers look off since the last release. Daily orders are showing almost double.
 Priya: Can you check that?
 Rahul: Haan, I'll check the analytics dashboard numbers next week. Not urgent, but we should fix it before the investor update.
+Priya: Okay. Next, support. Arjun, how bad is the ticket backlog right now?
+Arjun: Honestly, not great. We have around forty open tickets, and almost half of them are about the address autocomplete. People in Pune are getting the wrong society names.
+Priya: Is that our bug or the maps provider?
+Arjun: Mostly the provider. Their data for new societies is old. But some tickets are just duplicates, people complaining two or three times.
+Rahul: We could add a manual address field as a fallback. It's a small change, maybe half a day.
+Priya: Let's not add scope this sprint. Arjun, can you at least clear the backlog?
+Arjun: Yes. I'll clear the support ticket backlog by Wednesday. I'll close the duplicates first and reply to the rest with a workaround.
+Priya: Good. And tag the address ones properly so we can show FreshMart the count.
+Arjun: Sure, will do.
+Rahul: Also, QA. The last build had three crashes on older Android phones. Android nine and below.
+Priya: How many users are on Android nine?
+Rahul: About six percent of FreshMart's users, as per their numbers. Not huge, but not zero either.
+Priya: Then we keep supporting it for now. We can revisit in March.
 Priya: Fine. Now, dark mode. We keep pushing it. I think we should just move dark mode to January and focus on payments.
 Arjun: Agreed. Let's move dark mode to January.
 Rahul: Same, January is fine.
 Priya: Okay, decided. Dark mode moves to January. Also, we ship version two point three on Monday along with the demo, if the payment fix is in.
 Arjun: One open question. Are we supporting UPI autopay for subscriptions or not? FreshMart asked about it.
 Priya: I don't know yet. Let's keep that open, I need to check with the founders.
+Rahul: Also, a heads up. I'm on leave from twenty fourth December to first January. Family wedding in Nagpur.
+Priya: Noted. Arjun, are you around during the holidays?
+Arjun: Yes, I'm here except Christmas day. I can cover any urgent production issues.
+Priya: Good. Then Rahul, please don't start anything big in the week before your leave. Keep that week for fixes and handover.
+Rahul: Makes sense. I'll plan it that way.
 Priya: Last thing. If someone has time, write the release notes for two point three. It's optional, no hurry.
 Rahul: I can write the release notes if I get time after the bug fix.
 Priya: Great. Let's meet again next Wednesday at eleven a m to review the demo feedback. Thanks everyone.

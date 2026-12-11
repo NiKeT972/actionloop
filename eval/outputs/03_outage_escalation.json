@@ -1,0 +1,150 @@
+{
+  "run_id": "20261202-eval-60",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "Zestyfoods outage escalation",
+    "meeting_date": "2026-12-02",
+    "attendees": [
+      {
+        "name": "Meera",
+        "email": null
+      },
+      {
+        "name": "Aditya",
+        "email": null
+      }
+    ],
+    "summary": "The team met to address the Zestyfoods outage that lasted two hours during dinner time. They identified the cause as a saturated database connection pool and agreed on immediate mitigation steps. Meera will email an apology and ETA to the customer today, and Aditya will draft the incident post‑mortem by tomorrow. Finance will be sent a list of affected customers by Friday, and the team will give those customers one week of credit. A freeze on order‑service deployments will remain in place until Friday, and a load test is planned for next week. No further meeting was deemed necessary.",
+    "decisions": [
+      {
+        "decision": "Provide one week of credit to affected customers",
+        "source_quote": "Ok, decided. We give the affected customers one week of credit. I'll inform Finance.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Freeze all deploys to the order service till Friday",
+        "source_quote": "Let's freeze all deploys to the order service till Friday.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Track everything on the Slack channel",
+        "source_quote": "Let's track everything on the Slack channel.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "No additional meeting needed",
+        "source_quote": "I don't think we need another meeting on this.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Add database connection pool alerts",
+        "owner": null,
+        "due_date": "2026-12-07",
+        "due_phrase": "by Monday",
+        "priority": "high",
+        "source_quote": "I add database connection pool alerts by Monday I take that myself",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Email Zestyfoods an apology and ETA",
+        "owner": "Meera",
+        "due_date": "2026-12-02",
+        "due_phrase": "today itself",
+        "priority": "high",
+        "source_quote": "Yes, I'll email Zestyfoods an apology and the ETA right after this call. Today itself",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Write incident post-mortem",
+        "owner": "Aditya",
+        "due_date": "2026-12-03",
+        "due_phrase": "kal",
+        "priority": "medium",
+        "source_quote": "Aditya, the post-mortem. How soon? Main post-mortem kal tak likh doonga.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Share list of affected customers with finance",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "due_phrase": "by Friday",
+        "priority": "medium",
+        "source_quote": "I'll share the list of affected customers with finance by Friday.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Run load test on order service for half a day",
+        "owner": null,
+        "due_date": "2026-12-11",
+        "due_phrase": "next week",
+        "priority": "medium",
+        "source_quote": "I run a load test on the order service agle half day Next week once the post is done",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Check contract with legal regarding SLA penalty",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I'll check the contract with legal.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      }
+    ],
+    "open_questions": [
+      "How big will the New Year promotion be?",
+      "Does our SLA penalty apply here?"
+    ],
+    "follow_up_meeting": {
+      "needed": false,
+      "proposed_datetime": null,
+      "when_phrase": null,
+      "agenda": null
+    }
+  },
+  "checks": {
+    "action_items": 6,
+    "decisions": 4,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0,
+    "dates_set_by_rules": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 5.56,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2625,
+      "completion_tokens": 2439
+    },
+    "started_at": "2026-12-11T14:41:21.393Z",
+    "extracted_at": "2026-12-11T14:41:32.630Z",
+    "seconds_so_far": 11,
+    "telegram": null
+  }
+}

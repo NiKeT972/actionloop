@@ -1,0 +1,72 @@
+{
+  "sample": "02_series_a_prep",
+  "meeting_date": "2026-11-23",
+  "action_items": [
+    {
+      "task": "Update the financial model with October actuals",
+      "owner": "Vikram",
+      "due_date": "2026-11-25",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Put all signed customer contracts in the data room",
+      "owner": "Sneha",
+      "due_date": "2026-11-25",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Record a five minute product demo video",
+      "owner": "Kabir",
+      "due_date": "2026-11-27",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Get the cap table reviewed by the lawyer",
+      "owner": "Vikram",
+      "due_date": "2026-12-04",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Send the deck to Mehta at Blume",
+      "owner": "Ananya",
+      "due_date": "2026-11-23",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Book a meeting room for the investor visits",
+      "owner": "Sneha",
+      "due_date": null,
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Add the new hiring plan to the financial model",
+      "owner": "Vikram",
+      "due_date": "2026-11-25",
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Ask existing investors whether to include the Dubai pilot revenue",
+      "owner": "Ananya",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Keep churn cohort data out of the main data room",
+      "owner": "Vikram",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    }
+  ],
+  "decisions": [
+    "Raise three million dollars in this round",
+    "Target closing the round by end of January",
+    "Do not share churn cohort data until the fund signs an NDA"
+  ],
+  "follow_up": {
+    "needed": true,
+    "datetime": "2026-11-26T16:00:00+05:30"
+  }
+}
