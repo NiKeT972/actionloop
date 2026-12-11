@@ -62,7 +62,7 @@ $env:TZ = 'Asia/Kolkata'
 $env:N8N_DEFAULT_BINARY_DATA_MODE = 'filesystem'
 $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false'
 $env:N8N_RUNNERS_ENABLED = 'true'
-$env:MEDIA_PREP_URL = 'http://localhost:8000'
+$env:MEDIA_PREP_URL = 'http://127.0.0.1:8000'   # not localhost: Node resolves it to ::1 and uvicorn listens on IPv4
 if (-not $env:WEBHOOK_URL) { $env:WEBHOOK_URL = 'http://localhost:5678/' }
 # Keep the editor (and the Google OAuth redirect URL) on localhost: the quick-tunnel
 # URL changes on every restart, which would break the redirect registered in Google Cloud.

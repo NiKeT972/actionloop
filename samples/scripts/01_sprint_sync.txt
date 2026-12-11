@@ -1,0 +1,24 @@
+# title: FreshMart app sprint sync
+# date: 2026-12-10
+# voices: Priya=en-IN-NeerjaNeural, Rahul=en-IN-PrabhatNeural, Arjun=hi-IN-MadhurNeural
+Priya: Okay, let's start. This is our Thursday sprint sync for the FreshMart app. Rahul, Arjun, quick updates and then blockers.
+Rahul: Sure. The big one is the payment retry bug. When UPI times out, the order stays stuck in pending and the customer gets charged twice sometimes.
+Priya: That's bad. FreshMart complained about it yesterday also.
+Rahul: Yes. I will fix the payment retry bug by Friday, that's tomorrow. It's my top priority.
+Arjun: Good, because I need that fix before I share the demo build with the FreshMart team.
+Priya: Arjun, when do they want the demo?
+Arjun: They asked for Monday. So I will share the demo build with the FreshMart client by Monday, fourteenth December.
+Priya: Okay. And for the onboarding screens, main updated designs kal tak bhej dungi to Arjun. Tomorrow, pakka.
+Arjun: Perfect, I'll start the onboarding changes once I get them.
+Rahul: One more thing. The analytics dashboard numbers look off since the last release. Daily orders are showing almost double.
+Priya: Can you check that?
+Rahul: Haan, I'll check the analytics dashboard numbers next week. Not urgent, but we should fix it before the investor update.
+Priya: Fine. Now, dark mode. We keep pushing it. I think we should just move dark mode to January and focus on payments.
+Arjun: Agreed. Let's move dark mode to January.
+Rahul: Same, January is fine.
+Priya: Okay, decided. Dark mode moves to January. Also, we ship version two point three on Monday along with the demo, if the payment fix is in.
+Arjun: One open question. Are we supporting UPI autopay for subscriptions or not? FreshMart asked about it.
+Priya: I don't know yet. Let's keep that open, I need to check with the founders.
+Priya: Last thing. If someone has time, write the release notes for two point three. It's optional, no hurry.
+Rahul: I can write the release notes if I get time after the bug fix.
+Priya: Great. Let's meet again next Wednesday at eleven a m to review the demo feedback. Thanks everyone.

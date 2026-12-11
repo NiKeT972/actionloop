@@ -79,7 +79,8 @@ The extraction step must return JSON that passes this check (validate it in a Co
 - [x] Phase 1: media-prep service (6 pytest tests passing)
 - [x] Prompts written: prompts/extract_actions.md, apply_edits.md, followup_email.md
 - [x] Phase 2: 01_intake (form with n8n login, Telegram voice/audio/video, Google Drive `ActionLoop Inbox`) + stub 02; all three entry points tested end to end and acknowledged on Telegram
-- [ ] Phase 3 onward
+- [x] Phase 3: 02_transcribe_extract (media-prep chunks → Groq Whisper → timestamped transcript saved to Drive → gpt-oss-120b strict-JSON extraction → validate + one retry → fuzzy quote check → Telegram preview); sample 01_sprint_sync passes. LLM is `openai/gpt-oss-120b` (Llama 3.3 70B retired on Groq). Recordings/transcripts from Telegram and form go to Drive folder `ActionLoop Archive` (`DRIVE_ARCHIVE_FOLDER_ID`). n8n must reach media-prep at 127.0.0.1, not localhost (Node resolves localhost to ::1).
+- [ ] Phase 4 onward
 
 Note: Telegram triggers and the approval buttons need n8n reachable over public HTTPS. `start-local.ps1 -Tunnel` starts cloudflared, writes its new URL to WEBHOOK_URL in .env and starts n8n with it. N8N_EDITOR_BASE_URL stays http://localhost:5678 so the Google OAuth redirect (`http://localhost:5678/rest/oauth2-credential/callback`) never changes. n8n reaches media-prep at http://localhost:8000 when run natively (env MEDIA_PREP_URL; http://media-prep:8000 under Docker).
 
