@@ -25,6 +25,7 @@ WORKFLOWS = {
     "ActionLoop02Trsc": "02_transcribe_extract.json",
     "ActionLoop03Aprv": "03_approval_actions.json",
     "ActionLoop04Dgst": "04_daily_digest.json",
+    "ActionLoop98Eval": "98_eval_runner.json",
     "ActionLoop99Errh": "99_error_handler.json",
 }
 

@@ -1,0 +1,196 @@
+{
+  "run_id": "20261210-eval-56",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "FreshMart app sprint sync",
+    "meeting_date": "2026-12-10",
+    "attendees": [
+      {
+        "name": "Rahul",
+        "email": null
+      },
+      {
+        "name": "Arjun",
+        "email": null
+      },
+      {
+        "name": "Meree",
+        "email": null
+      }
+    ],
+    "summary": "The team held the Thursday sprint sync to review the FreshMart app progress, discuss bugs, and plan upcoming work. Rahul committed to fixing the payment retry bug by Friday, while Meree will share the demo build and send updated onboarding designs by Monday and tomorrow respectively. Arjun agreed to clear the support ticket backlog by Wednesday and will start onboarding changes once he receives the designs. The analytics numbers will be checked next week, and the decision was made to move Dark Mode to January and ship version 2 on Monday with the demo. A follow‑up meeting was scheduled for next Wednesday at 11 am to review demo feedback, and an open question remains about UPI AutoPay for subscriptions.",
+    "decisions": [
+      {
+        "decision": "Move Dark Mode implementation to January",
+        "source_quote": "Let's move Dark Mode to January. Same, January is fine.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Ship version 2 on Monday along with the demo if the payment fix is ready",
+        "source_quote": "Also we ship version 2 on Monday along with the demo if the payment fix is in",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Fix the payment retry bug",
+        "owner": "Rahul",
+        "due_date": "2026-12-11",
+        "due_phrase": "by Friday",
+        "priority": "high",
+        "source_quote": "Yes. I will fix the payment retry bug by Friday. That's tomorrow. It's my top priority.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Share the demo build with FreshMart client",
+        "owner": "Meree",
+        "due_date": "2026-12-14",
+        "due_phrase": "by Monday, 14th December",
+        "priority": "high",
+        "source_quote": "So I will share the demo build with the FreshMart client by Monday, 14th December.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Send updated onboarding screen designs to Arjun",
+        "owner": "Meree",
+        "due_date": "2026-12-11",
+        "due_phrase": "kal tak",
+        "priority": "medium",
+        "source_quote": "Meree, and for the onboarding screens, main updated designs kal tak bhej doongi to Arjun. Tomorrow, pakka.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Start onboarding changes after receiving designs",
+        "owner": "Arjun",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I'll start the onboarding changes once I get them.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Check the analytics dashboard numbers",
+        "owner": "Rahul",
+        "due_date": "2026-12-18",
+        "due_phrase": "next week",
+        "priority": "low",
+        "source_quote": "I'll check the analytics dashboard numbers next week. Not urgent, but we should fix it before the investor update.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Clear the support ticket backlog",
+        "owner": "Arjun",
+        "due_date": "2026-12-16",
+        "due_phrase": "by Wednesday",
+        "priority": "medium",
+        "source_quote": "Yes I clear the support ticket backlog by Wednesday I close the duplicates first and reply to the rest with a workaround",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Ship version 2 on Monday with the demo",
+        "owner": null,
+        "due_date": "2026-12-14",
+        "due_phrase": "on Monday",
+        "priority": "high",
+        "source_quote": "Also we ship version 2 on Monday along with the demo if the payment fix is in",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Check with founders about UPI AutoPay for subscriptions",
+        "owner": "Rahul",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I need to check with the founders.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Cover urgent production issues during holidays",
+        "owner": "Arjun",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I can cover any urgent production issues.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Avoid starting big work before leave; focus on fixes and handover",
+        "owner": "Rahul",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "please don't start anything big in the week before your leave. Keep that week for fixes and handover.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Write release notes for version 2.3",
+        "owner": "Rahul",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "low",
+        "source_quote": "I can write the release notes if I get time after the bug fix.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      }
+    ],
+    "open_questions": [
+      "Are we supporting UPI AutoPay for subscriptions or not"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-12-16T11:00:00+05:30",
+      "when_phrase": "next Wednesday at 11am",
+      "agenda": "review the demo feedback"
+    }
+  },
+  "checks": {
+    "action_items": 11,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0,
+    "dates_set_by_rules": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 6.06,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2702,
+      "completion_tokens": 4990
+    },
+    "started_at": "2026-12-11T14:38:20.202Z",
+    "extracted_at": "2026-12-11T14:39:00.597Z",
+    "seconds_so_far": 40,
+    "telegram": null
+  }
+}

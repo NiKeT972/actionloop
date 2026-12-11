@@ -1,0 +1,178 @@
+{
+  "run_id": "20261123-eval-58",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "Series A data room prep",
+    "meeting_date": "2026-11-23",
+    "attendees": [
+      {
+        "name": "Vikram",
+        "email": null
+      },
+      {
+        "name": "Sneha",
+        "email": null
+      },
+      {
+        "name": "Kabir",
+        "email": null
+      },
+      {
+        "name": "Cari",
+        "email": null
+      }
+    ],
+    "summary": "The team met to plan the data room preparation for the upcoming Series A round, noting a three‑week window before partner meetings. They reviewed required updates including October actuals, the hiring plan, customer contracts, a product demo video, and the cap table. Decisions were made to raise $3 million, close the round by end of January, and to withhold churn cohort data until an NDA is signed. Action items were assigned to update the financial model, consolidate contracts, create a demo video, and book a meeting room for investor visits. The deck will be sent to Mehta at Bloom today, and a quick status check‑in is scheduled for Thursday at 4 pm. The next meeting will focus on the data‑room status and any outstanding items.",
+    "decisions": [
+      {
+        "decision": "Raise $3 million in this round and target closing by end of January",
+        "source_quote": "Ok, decided. We raised $3 million in this round. And we target closing the round by end of January.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Do not share churn cohort data until an NDA is signed; share after NDA with explanation",
+        "source_quote": "We do not share churn cohort data until the fund signs an NDA After NDA we share it with a written explanation Agreed I keep it out of the main data room",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Update financial model with October Actuals",
+        "owner": null,
+        "due_date": "2026-11-25",
+        "due_phrase": "by Wednesday",
+        "priority": "medium",
+        "source_quote": "I will update the financial model with October Actuals by Wednesday",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Add new hiring plan to the financial model",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Please also add the new hiring plan in the model, the one we discussed last week",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Pull together customer contracts into separate folders per customer",
+        "owner": "Sneha",
+        "due_date": "2026-11-25",
+        "due_phrase": "Day after tomorrow",
+        "priority": "medium",
+        "source_quote": "Day after tomorrow, I promise",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Record a 5-minute product demo video",
+        "owner": "Kabir",
+        "due_date": "2026-11-27",
+        "due_phrase": "Friday",
+        "priority": "medium",
+        "source_quote": "I'll record a 5-minute product demo video, Friday talk",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Show only dashboard and mobile app in product demo",
+        "owner": "Kabir",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Don't show the reporting module. It's still buggy and the charts load slowly. Show only dashboard and mobile",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Get cap table reviewed by lawyer",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "due_phrase": "next week",
+        "priority": "medium",
+        "source_quote": "I get the cap table reviewed by our lawyer next week",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Send deck to Mehta at Bloom",
+        "owner": null,
+        "due_date": "2026-11-23",
+        "due_phrase": "Aaj EOD",
+        "priority": "medium",
+        "source_quote": "Aaj EOD Tuck, I will send the deck to Mehta",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Book a meeting room for investor visits",
+        "owner": "Sneha",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Sure, I'll book a meeting room for the investor visits",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Do a quick check-in on Thursday at 4 pm to review data room status",
+        "owner": null,
+        "due_date": "2026-11-26",
+        "due_phrase": "Thursday at 4 pm",
+        "priority": "medium",
+        "source_quote": "Okay, let's do a quick check-in again on Thursday at 4 pm to see where the data room stands",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      }
+    ],
+    "open_questions": [
+      "Should we include Dubai pilot revenue in the numbers?"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-11-26T16:00:00+05:30",
+      "when_phrase": "Thursday at 4 pm",
+      "agenda": "Data room status check-in"
+    }
+  },
+  "checks": {
+    "action_items": 9,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0,
+    "dates_set_by_rules": 1
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 6.54,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2791,
+      "completion_tokens": 2970
+    },
+    "started_at": "2026-12-11T14:40:05.800Z",
+    "extracted_at": "2026-12-11T14:40:16.110Z",
+    "seconds_so_far": 10,
+    "telegram": null
+  }
+}

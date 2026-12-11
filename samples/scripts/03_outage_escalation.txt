@@ -1,0 +1,39 @@
+# title: Zestyfoods outage escalation
+# date: 2026-12-02
+# voices: Rohan=en-IN-PrabhatNeural, Meera=en-IN-NeerjaNeural, Aditya=hi-IN-MadhurNeural
+Rohan: Okay, thanks for joining quickly. This is about last night's outage for Zestyfoods. Meera, can you start with what the customer is saying?
+Meera: Sure. Zestyfoods' delivery app was down for almost two hours during dinner time. Their ops head called me at eleven p m. They lost a lot of orders and they are very upset.
+Rohan: Understood. Aditya, what actually happened?
+Aditya: Short version, it was our fault, not theirs. Long version, give me a minute.
+Rohan: Go ahead, take your time. I want all of us to understand it properly before we talk to the customer.
+Aditya: The order service ran out of database connections. Traffic was about three times normal because of their dinner promotion, and our connection pool was set to the default size. Once the pool was full, every new order request just timed out.
+Rohan: And we didn't get any alert?
+Aditya: No. We have alerts on CPU and memory, but not on the connection pool. CPU was fine the whole time, so nobody got paged.
+Rohan: Okay. That's a gap. I'll add database connection pool alerts by Monday. I'll take that myself.
+Meera: The most urgent thing is the customer. They want an explanation and an ETA for a permanent fix.
+Rohan: Meera, can you send them an apology today itself? Don't wait for the full postmortem.
+Meera: Yes, I'll email Zestyfoods an apology and the ETA right after this call. Today itself.
+Rohan: Keep it short. Say we've increased the pool size already, and the full postmortem is coming.
+Meera: Got it.
+Rohan: Aditya, the postmortem. How soon?
+Aditya: Main postmortem kal tak likh dunga. I'll write the incident postmortem by tomorrow, with the timeline and root cause.
+Rohan: Good. Include what we changed last night, and what we're changing this week.
+Aditya: Yes.
+Meera: They also asked about compensation. A few restaurants on their platform want refunds for the orders that failed.
+Rohan: What's normal for this?
+Meera: Last time with another customer we gave one week of credit.
+Rohan: Okay, decided. We give the affected customers one week of credit. I'll inform finance.
+Meera: Then I need to send finance the list of affected customers. I'll share the list of affected customers with finance by Friday.
+Rohan: Friday is fine.
+Aditya: There's one more risk. We increased the pool size, but we don't actually know the real limit of the order service. Their New Year promotion will be even bigger.
+Meera: How big will the New Year promotion be?
+Aditya: Their marketing team said maybe five times normal traffic, for about three hours. That's way beyond anything we have tested.
+Rohan: So we need a load test.
+Aditya: Haan. I'll run a load test on the order service agle hafte. Next week, once the postmortem is done.
+Rohan: Okay. And until we're confident, no risky changes. Let's freeze all deploys to the order service till Friday.
+Meera: Even the small UI fix for the restaurant app?
+Rohan: That one is a different service, it can go. The freeze is only for the order service.
+Meera: Okay. One question I can't answer for them. Does our SLA penalty apply here? The contract says ninety nine point five percent uptime per month.
+Rohan: I'm not sure how the two hours count against the monthly number. Let's keep that open, I'll check the contract with legal.
+Meera: Fine.
+Rohan: I don't think we need another meeting on this. Let's track everything on the Slack channel. Thanks, both of you.

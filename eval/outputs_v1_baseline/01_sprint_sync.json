@@ -1,0 +1,145 @@
+{
+  "run_id": "20261210-eval-32",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "FreshMart app sprint sync",
+    "meeting_date": "2026-12-10",
+    "attendees": [
+      {
+        "name": "Rahul",
+        "email": null
+      },
+      {
+        "name": "Arjun",
+        "email": null
+      },
+      {
+        "name": "Meree",
+        "email": null
+      }
+    ],
+    "summary": "The team held the Thursday sprint sync for the FreshMart app to discuss current blockers and upcoming deliverables. Rahul committed to fixing the payment retry bug by Friday, which is needed before the demo build is shared with the client. The demo build and onboarding screen designs are to be delivered by Monday and tomorrow respectively, and the support ticket backlog will be cleared by next Wednesday. The analytics dashboard numbers will be reviewed next week, and the address tagging will be updated for reporting. The group decided to postpone Dark Mode implementation to January and to ship version 2 on Monday, provided the payment fix is ready. An optional task to write release notes for version 2.3 was noted, and Rahul was asked to limit work before his leave. An open question remains about supporting UPI AutoPay for subscriptions. The next meeting is scheduled for next Wednesday at 11 am to review demo feedback.",
+    "decisions": [
+      {
+        "decision": "Dark Mode implementation moved to January",
+        "source_quote": "Let's move Dark Mode to January. Same, January is fine.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Ship version 2 on Monday along with the demo if the payment fix is ready",
+        "source_quote": "Ok decided Dark mode moves to January Also we ship version 2 on Monday along with the demo if the payment fix is in",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Fix the payment retry bug",
+        "owner": "Rahul",
+        "due_date": "2026-12-11",
+        "priority": "high",
+        "source_quote": "I will fix the payment retry bug by Friday. That's tomorrow. It's my top priority.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Share the demo build with the FreshMart client",
+        "owner": null,
+        "due_date": "2026-12-14",
+        "priority": "medium",
+        "source_quote": "So I will share the demo build with the FreshMart client by Monday, 14th December.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Send updated onboarding screen designs to Arjun",
+        "owner": "Meree",
+        "due_date": "2026-12-11",
+        "priority": "medium",
+        "source_quote": "Meree, and for the onboarding screens, main updated designs kal tak bhej doongi to Arjun. Tomorrow, pakka.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Check the analytics dashboard numbers",
+        "owner": null,
+        "due_date": "2026-12-18",
+        "priority": "low",
+        "source_quote": "I'll check the analytics dashboard numbers next week. Not urgent, but we should fix it before the investor update.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Clear the support ticket backlog and reply with workarounds",
+        "owner": "Arjun",
+        "due_date": "2026-12-16",
+        "priority": "medium",
+        "source_quote": "Yes I clear the support ticket backlog by Wednesday I close the duplicates first and reply to the rest with a workaround",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Tag the address properly for FreshMart count reporting",
+        "owner": null,
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "And tag the address once properly so we can show FreshMart the count.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Write release notes for version 2.3",
+        "owner": null,
+        "due_date": null,
+        "priority": "low",
+        "source_quote": "I can write the release notes if I get time after the bug fix.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Plan fixes and handover before leave week",
+        "owner": "Rahul",
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "Rahul, please don't start anything big in the week before your leave. Keep that week for fixes and handover.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "open_questions": [
+      "Are we supporting UPI AutoPay for subscriptions or not"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-12-16T11:00:00+05:30",
+      "agenda": "review the demo feedback"
+    }
+  },
+  "checks": {
+    "action_items": 8,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 6.06,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2392,
+      "completion_tokens": 3929
+    },
+    "started_at": "2026-12-11T14:27:34.942Z",
+    "extracted_at": "2026-12-11T14:27:47.059Z",
+    "seconds_so_far": 12,
+    "telegram": null
+  }
+}

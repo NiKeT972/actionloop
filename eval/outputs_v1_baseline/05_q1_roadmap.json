@@ -1,0 +1,193 @@
+{
+  "run_id": "20261130-eval-40",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "PayKaro Q1 roadmap planning",
+    "meeting_date": "2026-11-30",
+    "attendees": [
+      {
+        "name": "Rhea",
+        "email": null
+      },
+      {
+        "name": "Nikhil",
+        "email": null
+      },
+      {
+        "name": "Fatima",
+        "email": null
+      },
+      {
+        "name": "Sameer",
+        "email": null
+      },
+      {
+        "name": "Merily",
+        "email": null
+      }
+    ],
+    "summary": "The team outlined the Q1 roadmap for PayKaro, prioritizing UPI AutoPay as the top feature. KYC migration was confirmed as mandatory before the vendor contract ends, and a new onboarding flow was discussed with plans for wireframes and user interviews. The credit card bill payment feature was postponed to Q2 and sales will be notified. Platform work includes a Postgres upgrade on a replica with a rollback plan, and automated regression tests will be set up by end of December. Documentation updates and compliance checks were assigned, and the Q1 roadmap will be sent to the board by 15 December. A quick review meeting is scheduled for next Monday at 10 AM to finalize estimates and the PRD.",
+    "decisions": [
+      {
+        "decision": "UPI AutoPay is the top priority for Q1",
+        "source_quote": "Okay decided UPI AutoPay is the top priority for Q1",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Postpone credit card feature to Q2 and inform sales",
+        "source_quote": "We postpone the credit card feature to Q2. Rhea, please let sales know.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Release every two weeks starting January",
+        "source_quote": "From January we release every two weeks.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Perform Postgres upgrade on replica first, then switch at night",
+        "source_quote": "We'll do it on a replica first, then switch over at night.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Write PRD for UPI AutoPay and include merchant list and edge cases",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "priority": "high",
+        "source_quote": "I write the PRD for UPI AutoPay Friday tak final PRD share kardungi",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Estimate effort for KYC migration",
+        "owner": null,
+        "due_date": "2026-12-01",
+        "priority": "medium",
+        "source_quote": "I'll estimate the effort for the KYC migration by tomorrow.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Conduct quick support team tests for new onboarding flow",
+        "owner": null,
+        "due_date": "2026-12-07",
+        "priority": "medium",
+        "source_quote": "When? Next Wednesday. I want to do a couple of quick tests with the support team first.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Run five user interviews with merchants who dropped off",
+        "owner": null,
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "Yes I like to run 5 user interviews with merchants who dropped off",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Inform sales about postponing credit card feature to Q2",
+        "owner": "Rhea",
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "Rhea, please let sales know.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Upgrade Postgres to version 16 on replica before AutoPay work",
+        "owner": "Sameer",
+        "due_date": "2026-12-11",
+        "priority": "medium",
+        "source_quote": "I can do the post-graze upgrade agle half day, next week, before the autopay work starts.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Write rollback steps for Postgres upgrade in ticket",
+        "owner": "Sameer",
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "I'll write the rollback steps in the ticket.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Set up automated regression tests for payment flows by end of December",
+        "owner": null,
+        "due_date": "2026-12-31",
+        "priority": "high",
+        "source_quote": "I'll set up automated regression tests for the payment flows by the end of December.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Talk to RBI compliance consultant about mandate rules this week",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "priority": "medium",
+        "source_quote": "I'll do that this week.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Share compliance notes with the team",
+        "owner": null,
+        "due_date": null,
+        "priority": "low",
+        "source_quote": "Yes, I'll share notes with all of you.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Send Q1 roadmap to board by 15 December",
+        "owner": null,
+        "due_date": "2026-12-15",
+        "priority": "high",
+        "source_quote": "I'll send the Q1 roadmap to the board by 15th December.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "open_questions": [
+      "Do we hire a second QA engineer?",
+      "Are we supporting international cards in Q1?"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-12-07T10:00:00+05:30",
+      "agenda": "Quick review of Sameer's estimate and the PRD"
+    }
+  },
+  "checks": {
+    "action_items": 11,
+    "decisions": 4,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 10.26,
+    "chunk_count": 2,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 3125,
+      "completion_tokens": 3862
+    },
+    "started_at": "2026-12-11T14:30:03.258Z",
+    "extracted_at": "2026-12-11T14:30:19.444Z",
+    "seconds_so_far": 16,
+    "telegram": null
+  }
+}

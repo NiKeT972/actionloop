@@ -89,7 +89,10 @@
       "position": [
         800,
         0
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -153,7 +156,7 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
@@ -213,7 +216,7 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
@@ -294,12 +297,13 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "mode": "append"
+        "mode": "append",
+        "numberInputs": 3
       },
       "id": "ffc29842-eb26-58f0-94f0-c494b9592648",
       "name": "Files saved",
@@ -335,7 +339,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Build the Groq chat request(s). Long transcripts (> ~12k tokens) are split and extracted per part.\nconst SYSTEM_PROMPT = \"# System prompt: action extraction\\n\\nYou are a precise meeting analyst. You read a meeting transcript and return ONLY a JSON object, no prose and no markdown fences.\\n\\nContext you are given:\\n- `meeting_date` (YYYY-MM-DD, IST). Use it to resolve relative deadlines: \\\"by Friday\\\" means the first Friday after the meeting date; \\\"next week\\\" with no day means the Friday of next week; \\\"EOD\\\" means the meeting date; \\\"tomorrow\\\" / \\\"kal\\\" means meeting date + 1; \\\"next <weekday>\\\" (e.g. \\\"next Wednesday\\\") means the first such weekday in the calendar week (Mon–Sun) after the meeting's week. The same rules apply to `follow_up_meeting.proposed_datetime`.\\n- `calendar`: the meeting date and the next 14 days with their weekdays. Always look dates up in this list instead of calculating them.\\n- `known_attendees` (may be empty): names and emails supplied by the user. Prefer these spellings.\\n- `transcript`: Whisper output with [mm:ss] timestamps. It has no speaker labels.\\n\\nRules:\\n1. An action item is a concrete task someone agreed or was asked to do. Do not include general discussion, wishes, or things already done.\\n2. `task` starts with a verb and is under 15 words.\\n3. `owner` is the person named or clearly implied (\\\"I'll do it\\\" right after \\\"Rahul, can you…\\\" means Rahul). There are no speaker labels, so a line that answers a question addressed to someone (\\\"Arjun, when…?\\\") was most likely said by that person. If unclear, use null. Never invent names. A name that appears only once, at the very start of a line, and is never addressed or answered is probably a transcription error: ignore it.\\n   Only treat a word as a person's name if someone is addressed by it, introduces themselves with it, or it is in `known_attendees`. Transcription can add stray words at the start of a line; ignore them. `attendees` lists only real people found this way.\\n4. `due_date` is null if no deadline was said. Never guess one.\\n5. `priority`: high if the meeting called it urgent, blocking, or tied to a client or deadline within 3 days; low if explicitly optional; otherwise medium.\\n6. `source_quote` must be copied word for word from the transcript (8–30 words) and must support the item.\\n7. A decision is something the group agreed on. Include its `source_quote` the same way.\\n8. Merge duplicates: if the same task comes up twice, list it once with the clearest details.\\n9. Speakers may mix Hindi and English (Hinglish). Translate tasks into clear English, but keep `source_quote` exactly as transcribed.\\n10. `follow_up_meeting.needed` is true only if a next meeting was actually proposed. `proposed_datetime` is ISO 8601 with the +05:30 offset (e.g. \\\"2026-12-16T11:00:00+05:30\\\"), or null if no time was said.\\n11. `summary` is 5–8 full sentences: the purpose of the meeting, the main topics, what was decided, and what happens next.\\n\\nReturn exactly this shape:\\n{\\n  \\\"meeting_title\\\": string,\\n  \\\"meeting_date\\\": \\\"YYYY-MM-DD\\\",\\n  \\\"attendees\\\": [{\\\"name\\\": string, \\\"email\\\": string|null}],\\n  \\\"summary\\\": string,\\n  \\\"decisions\\\": [{\\\"decision\\\": string, \\\"source_quote\\\": string}],\\n  \\\"action_items\\\": [{\\\"task\\\": string, \\\"owner\\\": string|null, \\\"due_date\\\": \\\"YYYY-MM-DD\\\"|null, \\\"priority\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"source_quote\\\": string}],\\n  \\\"open_questions\\\": [string],\\n  \\\"follow_up_meeting\\\": {\\\"needed\\\": boolean, \\\"proposed_datetime\\\": string|null, \\\"agenda\\\": string|null}\\n}\\n\\nIf `meeting_title` was not supplied, write a short descriptive one (under 8 words).\";\nconst SCHEMA = {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"meeting_title\", \"meeting_date\", \"attendees\", \"summary\", \"decisions\", \"action_items\", \"open_questions\", \"follow_up_meeting\"], \"properties\": {\"meeting_title\": {\"type\": \"string\"}, \"meeting_date\": {\"type\": \"string\"}, \"attendees\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"name\", \"email\"], \"properties\": {\"name\": {\"type\": \"string\"}, \"email\": {\"type\": [\"string\", \"null\"]}}}}, \"summary\": {\"type\": \"string\"}, \"decisions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"decision\", \"source_quote\"], \"properties\": {\"decision\": {\"type\": \"string\"}, \"source_quote\": {\"type\": \"string\"}}}}, \"action_items\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"task\", \"owner\", \"due_date\", \"priority\", \"source_quote\"], \"properties\": {\"task\": {\"type\": \"string\"}, \"owner\": {\"type\": [\"string\", \"null\"]}, \"due_date\": {\"type\": [\"string\", \"null\"]}, \"priority\": {\"type\": \"string\", \"enum\": [\"high\", \"medium\", \"low\"]}, \"source_quote\": {\"type\": \"string\"}}}}, \"open_questions\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"follow_up_meeting\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"needed\", \"proposed_datetime\", \"agenda\"], \"properties\": {\"needed\": {\"type\": \"boolean\"}, \"proposed_datetime\": {\"type\": [\"string\", \"null\"]}, \"agenda\": {\"type\": [\"string\", \"null\"]}}}}};\nconst MAX_TOKENS_PER_PART = 12000;\n\nconst t = $('Merge transcript').first().json;\nconst transcriptUpload = $('Upload transcript').first().json;\nconst recordingId = t.source === 'drive' ? t.source_ref?.file_id : $('Upload recording').isExecuted ? $('Upload recording').first().json.id : null;\nconst link = (id) => (id ? `https://drive.google.com/file/d/${id}/view` : null);\nconst autoTitle = /^Meeting \\d{4}-\\d{2}-\\d{2}$/.test(t.title);\n\nconst lines = t.transcript_timestamped.split('\\n');\nconst parts = [];\nlet current = [];\nlet size = 0;\nfor (const line of lines) {\n  const tokens = Math.ceil(line.length / 4);\n  if (size + tokens > MAX_TOKENS_PER_PART && current.length) { parts.push(current.join('\\n')); current = []; size = 0; }\n  current.push(line); size += tokens;\n}\nif (current.length) parts.push(current.join('\\n'));\n\n// A 15-day calendar so the model looks dates up instead of computing weekdays.\nconst DAY = 86400000;\nconst base = Date.parse(t.date + 'T12:00:00+05:30');\nconst calendar = Array.from({ length: 15 }, (_, k) => {\n  const d = new Date(base + k * DAY);\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);\n  const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(d);\n  return `${wd} ${iso}${k === 0 ? ' (meeting day)' : k === 1 ? ' (tomorrow)' : ''}`;\n}).join(', ');\n\nconst context = (i) => ({\n  meeting_date: t.date,\n  meeting_title: autoTitle ? null : t.title,\n  known_attendees: t.attendees || [],\n  part: parts.length > 1 ? `${i + 1} of ${parts.length}` : undefined,\n});\n\nreturn parts.map((part, i) => {\n  const ctx = context(i);\n  const user = [\n    `meeting_date: ${ctx.meeting_date}`,\n    `calendar: ${calendar}`,\n    `meeting_title: ${ctx.meeting_title ?? '(not supplied)'}`,\n    `known_attendees: ${JSON.stringify(ctx.known_attendees)}`,\n    ctx.part ? `This is part ${ctx.part} of a long meeting; extract only what is in this part.` : '',\n    '',\n    'transcript:',\n    part,\n  ].filter((l) => l !== '').join('\\n');\n  return {\n    json: {\n      part_index: i,\n      part_count: parts.length,\n      attempt: 1,\n      request_body: {\n        model: $env.GROQ_LLM_MODEL,\n        temperature: 0.2,\n        max_completion_tokens: 8000,\n        response_format: { type: 'json_schema', json_schema: { name: 'meeting_extraction', strict: true, schema: SCHEMA } },\n        messages: [\n          { role: 'system', content: SYSTEM_PROMPT },\n          { role: 'user', content: user },\n        ],\n      },\n      run: {\n        run_id: t.run_id, source: t.source, title: t.title, auto_title: autoTitle, date: t.date,\n        attendees: t.attendees || [], started_at: t.started_at, audio_minutes: t.audio_minutes,\n        chunk_count: t.chunk_count, job_id: t.job_id,\n        transcript_file_id: transcriptUpload.id, transcript_link: link(transcriptUpload.id),\n        recording_link: t.source === 'drive' ? (t.source_ref?.web_view_link || link(recordingId)) : link(recordingId),\n        telegram: t.source === 'telegram' ? t.source_ref : null,\n      },\n    },\n  };\n});\n"
+        "jsCode": "// Build the Groq chat request(s). Long transcripts (> ~12k tokens) are split and extracted per part.\nconst SYSTEM_PROMPT = \"# System prompt: action extraction\\n\\nYou are a precise meeting analyst. You read a meeting transcript and return ONLY a JSON object, no prose and no markdown fences.\\n\\nContext you are given:\\n- `meeting_date` (YYYY-MM-DD, IST). Use it to resolve relative deadlines: \\\"by Friday\\\" means the first Friday after the meeting date; \\\"next week\\\" with no day means the Friday of next week; \\\"EOD\\\" means the meeting date; \\\"tomorrow\\\" / \\\"kal\\\" means meeting date + 1; \\\"next <weekday>\\\" (e.g. \\\"next Wednesday\\\") means the first such weekday in the calendar week (Mon–Sun) after the meeting's week. The same rules apply to `follow_up_meeting.proposed_datetime`.\\n- `calendar`: the meeting date and the next 14 days with their weekdays. Always look dates up in this list instead of calculating them.\\n- `known_attendees` (may be empty): names and emails supplied by the user. Prefer these spellings.\\n- `transcript`: Whisper output with [mm:ss] timestamps. It has no speaker labels.\\n\\nRules:\\n1. An action item is a concrete task someone agreed or was asked to do. Do not include general discussion, wishes, or things already done.\\n2. `task` starts with a verb and is under 15 words.\\n3. `owner` is the person who will do the task. There are no speaker labels, so work it out from who is addressed:\\n   - \\\"Vikram, where is the model?\\\" … \\\"I will update the model by Wednesday\\\" → owner Vikram (the reply to a question addressed to Vikram is Vikram speaking).\\n   - \\\"Sneha, can you pull them together?\\\" … \\\"Haan, main daal dungi\\\" → owner Sneha.\\n   - \\\"Meera, can you send them an apology?\\\" … \\\"Yes, I'll email them\\\" → owner Meera.\\n   - \\\"I'll take that myself\\\" from the person who has been running the meeting and assigning work → that person, if they were named anywhere (e.g. greeted, or someone said \\\"Thanks Rohan\\\").\\n   - Someone says their own name or is thanked by name right before or after speaking.\\n   Assign an owner whenever one of these patterns fits, even if it takes a few lines of context. Use null only when no named person can be linked to the task (e.g. \\\"someone should update the docs\\\"). Never invent names. A name that appears only once, at the very start of a line, and is never addressed or answered is probably a transcription error: ignore it.\\n   Only treat a word as a person's name if someone is addressed by it, introduces themselves with it, or it is in `known_attendees`. Transcription can add stray words at the start of a line; ignore them. `attendees` lists only real people found this way.\\n4. `due_date` is null if no deadline was said. Never guess one. Also return `due_phrase`: the deadline words exactly as spoken, e.g. \\\"by Friday\\\", \\\"Thursday tak\\\", \\\"kal tak\\\", \\\"parso tak\\\", \\\"next Monday\\\", \\\"agle hafte\\\", \\\"by end of this month\\\", \\\"15th December\\\", \\\"today itself\\\"; null if none. Code re-checks the date from this phrase.\\n5. `priority`: high if the meeting called it urgent, blocking, or tied to a client or deadline within 3 days; low if explicitly optional; otherwise medium.\\n6. `source_quote` must be copied word for word from the transcript (8–30 words) and must support the item.\\n7. A decision is something the group agreed on. Include its `source_quote` the same way.\\n8. Merge duplicates: if the same task comes up twice, list it once with the clearest details.\\n9. Speakers may mix Hindi and English (Hinglish). Translate tasks into clear English, but keep `source_quote` exactly as transcribed.\\n10. `follow_up_meeting.needed` is true only if a next meeting was actually proposed. `proposed_datetime` is ISO 8601 with the +05:30 offset (e.g. \\\"2026-12-16T11:00:00+05:30\\\"), or null if no time was said. `when_phrase` is the day and time words exactly as spoken (e.g. \\\"next Wednesday at 11 am\\\", \\\"Thursday at 4 pm\\\"), or null.\\n11. `summary` is 5–8 full sentences: the purpose of the meeting, the main topics, what was decided, and what happens next.\\n\\nReturn exactly this shape:\\n{\\n  \\\"meeting_title\\\": string,\\n  \\\"meeting_date\\\": \\\"YYYY-MM-DD\\\",\\n  \\\"attendees\\\": [{\\\"name\\\": string, \\\"email\\\": string|null}],\\n  \\\"summary\\\": string,\\n  \\\"decisions\\\": [{\\\"decision\\\": string, \\\"source_quote\\\": string}],\\n  \\\"action_items\\\": [{\\\"task\\\": string, \\\"owner\\\": string|null, \\\"due_date\\\": \\\"YYYY-MM-DD\\\"|null, \\\"due_phrase\\\": string|null, \\\"priority\\\": \\\"high\\\"|\\\"medium\\\"|\\\"low\\\", \\\"source_quote\\\": string}],\\n  \\\"open_questions\\\": [string],\\n  \\\"follow_up_meeting\\\": {\\\"needed\\\": boolean, \\\"proposed_datetime\\\": string|null, \\\"when_phrase\\\": string|null, \\\"agenda\\\": string|null}\\n}\\n\\nIf `meeting_title` was not supplied, write a short descriptive one (under 8 words).\";\nconst SCHEMA = {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"meeting_title\", \"meeting_date\", \"attendees\", \"summary\", \"decisions\", \"action_items\", \"open_questions\", \"follow_up_meeting\"], \"properties\": {\"meeting_title\": {\"type\": \"string\"}, \"meeting_date\": {\"type\": \"string\"}, \"attendees\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"name\", \"email\"], \"properties\": {\"name\": {\"type\": \"string\"}, \"email\": {\"type\": [\"string\", \"null\"]}}}}, \"summary\": {\"type\": \"string\"}, \"decisions\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"decision\", \"source_quote\"], \"properties\": {\"decision\": {\"type\": \"string\"}, \"source_quote\": {\"type\": \"string\"}}}}, \"action_items\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"task\", \"owner\", \"due_date\", \"due_phrase\", \"priority\", \"source_quote\"], \"properties\": {\"task\": {\"type\": \"string\"}, \"owner\": {\"type\": [\"string\", \"null\"]}, \"due_date\": {\"type\": [\"string\", \"null\"]}, \"due_phrase\": {\"type\": [\"string\", \"null\"]}, \"priority\": {\"type\": \"string\", \"enum\": [\"high\", \"medium\", \"low\"]}, \"source_quote\": {\"type\": \"string\"}}}}, \"open_questions\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"follow_up_meeting\": {\"type\": \"object\", \"additionalProperties\": false, \"required\": [\"needed\", \"proposed_datetime\", \"when_phrase\", \"agenda\"], \"properties\": {\"needed\": {\"type\": \"boolean\"}, \"proposed_datetime\": {\"type\": [\"string\", \"null\"]}, \"when_phrase\": {\"type\": [\"string\", \"null\"]}, \"agenda\": {\"type\": [\"string\", \"null\"]}}}}};\nconst MAX_TOKENS_PER_PART = 12000;\n\nconst t = $('Merge transcript').first().json;\nconst transcriptUpload = $('Upload transcript').isExecuted ? $('Upload transcript').first().json : {}; // skipped in eval runs\nconst recordingId = t.source === 'drive' ? t.source_ref?.file_id : $('Upload recording').isExecuted ? $('Upload recording').first().json.id : null;\nconst link = (id) => (id ? `https://drive.google.com/file/d/${id}/view` : null);\nconst autoTitle = /^Meeting \\d{4}-\\d{2}-\\d{2}$/.test(t.title);\n\nconst lines = t.transcript_timestamped.split('\\n');\nconst parts = [];\nlet current = [];\nlet size = 0;\nfor (const line of lines) {\n  const tokens = Math.ceil(line.length / 4);\n  if (size + tokens > MAX_TOKENS_PER_PART && current.length) { parts.push(current.join('\\n')); current = []; size = 0; }\n  current.push(line); size += tokens;\n}\nif (current.length) parts.push(current.join('\\n'));\n\n// A 15-day calendar so the model looks dates up instead of computing weekdays.\nconst DAY = 86400000;\nconst base = Date.parse(t.date + 'T12:00:00+05:30');\nconst calendar = Array.from({ length: 15 }, (_, k) => {\n  const d = new Date(base + k * DAY);\n  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);\n  const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(d);\n  return `${wd} ${iso}${k === 0 ? ' (meeting day)' : k === 1 ? ' (tomorrow)' : ''}`;\n}).join(', ');\n\nconst context = (i) => ({\n  meeting_date: t.date,\n  meeting_title: autoTitle ? null : t.title,\n  known_attendees: t.attendees || [],\n  part: parts.length > 1 ? `${i + 1} of ${parts.length}` : undefined,\n});\n\nreturn parts.map((part, i) => {\n  const ctx = context(i);\n  const user = [\n    `meeting_date: ${ctx.meeting_date}`,\n    `calendar: ${calendar}`,\n    `meeting_title: ${ctx.meeting_title ?? '(not supplied)'}`,\n    `known_attendees: ${JSON.stringify(ctx.known_attendees)}`,\n    ctx.part ? `This is part ${ctx.part} of a long meeting; extract only what is in this part.` : '',\n    '',\n    'transcript:',\n    part,\n  ].filter((l) => l !== '').join('\\n');\n  return {\n    json: {\n      part_index: i,\n      part_count: parts.length,\n      attempt: 1,\n      request_body: {\n        model: $env.GROQ_LLM_MODEL,\n        temperature: 0.2,\n        max_completion_tokens: 8000,\n        response_format: { type: 'json_schema', json_schema: { name: 'meeting_extraction', strict: true, schema: SCHEMA } },\n        messages: [\n          { role: 'system', content: SYSTEM_PROMPT },\n          { role: 'user', content: user },\n        ],\n      },\n      run: {\n        run_id: t.run_id, source: t.source, eval: t.eval === true, title: t.title, auto_title: autoTitle, date: t.date,\n        attendees: t.attendees || [], started_at: t.started_at, audio_minutes: t.audio_minutes,\n        chunk_count: t.chunk_count, job_id: t.job_id,\n        transcript_file_id: transcriptUpload.id, transcript_link: link(transcriptUpload.id),\n        recording_link: t.source === 'drive' ? (t.source_ref?.web_view_link || link(recordingId)) : link(recordingId),\n        telegram: t.source === 'telegram' ? t.source_ref : null,\n      },\n    },\n  };\n});\n"
       },
       "id": "1cfd3db4-4a84-5edc-9645-8a0cbf9155a2",
       "name": "Prepare extraction",
@@ -380,7 +384,7 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
@@ -477,7 +481,7 @@
         }
       },
       "retryOnFail": true,
-      "maxTries": 3,
+      "maxTries": 5,
       "waitBetweenTries": 5000
     },
     {
@@ -555,7 +559,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Merge the parts, drop duplicates, check every source_quote against the transcript,\n// and produce the final extraction for the approval step.\nconst parts = $input.all().map((i) => i.json).sort((a, b) => a.part_index - b.part_index);\nconst run = parts[0].run;\nconst transcript = $('Merge transcript').first().json.transcript_plain;\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript);\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n// ---- merge parts\nconst all = { attendees: [], decisions: [], action_items: [], open_questions: [], summaries: [], follow_ups: [], titles: [] };\nfor (const p of parts) {\n  const d = p.data;\n  all.titles.push(d.meeting_title);\n  all.summaries.push(d.summary);\n  all.attendees.push(...d.attendees);\n  all.decisions.push(...d.decisions);\n  all.action_items.push(...d.action_items);\n  all.open_questions.push(...d.open_questions);\n  if (d.follow_up_meeting?.needed) all.follow_ups.push(d.follow_up_meeting);\n}\n\nconst attendees = [];\nfor (const a of all.attendees) {\n  const hit = attendees.find((x) => norm(x.name) === norm(a.name));\n  if (!hit) attendees.push({ name: a.name, email: a.email || null });\n  else if (!hit.email && a.email) hit.email = a.email;\n}\nconst known = (run.attendees || []).map((a) => a.email).filter(Boolean);\nfor (const email of known) if (!attendees.some((a) => (a.email || '').toLowerCase() === email.toLowerCase())) attendees.push({ name: email.split('@')[0], email });\n\nconst sameOwner = (a, b) => !a.owner || !b.owner || norm(a.owner) === norm(b.owner);\nconst items = [];\nfor (const it of all.action_items) {\n  const dup = items.find((x) => sameOwner(x, it) && (jaccard(x.task, it.task) >= 0.6 || norm(x.source_quote) === norm(it.source_quote)));\n  if (!dup) { items.push({ ...it }); continue; }\n  dup.owner = dup.owner || it.owner;\n  dup.due_date = dup.due_date || it.due_date;\n  if (['high', 'medium', 'low'].indexOf(it.priority) < ['high', 'medium', 'low'].indexOf(dup.priority)) dup.priority = it.priority;\n}\nconst decisions = [];\nfor (const d of all.decisions) if (!decisions.some((x) => jaccard(x.decision, d.decision) >= 0.6)) decisions.push({ ...d });\nconst openQuestions = [...new Set(all.open_questions.map((q) => q.trim()).filter(Boolean))];\n\n// ---- verify quotes\nlet unverified = 0;\nfor (const x of [...items, ...decisions]) {\n  x.quote_score = quoteScore(x.source_quote);\n  x.verified = x.quote_score >= 0.85;\n  if (!x.verified) unverified++;\n}\n\nconst extraction = {\n  meeting_title: run.auto_title ? all.titles[0] : run.title,\n  meeting_date: run.date,\n  attendees,\n  summary: parts.length === 1 ? all.summaries[0] : all.summaries.join(' '),\n  decisions,\n  action_items: items,\n  open_questions: openQuestions,\n  follow_up_meeting: all.follow_ups[0] || { needed: false, proposed_datetime: null, agenda: null },\n};\n\nconst usage = parts.reduce((acc, p) => ({\n  prompt_tokens: acc.prompt_tokens + (p.usage?.prompt_tokens || 0),\n  completion_tokens: acc.completion_tokens + (p.usage?.completion_tokens || 0),\n}), { prompt_tokens: 0, completion_tokens: 0 });\n\nreturn [{\n  json: {\n    run_id: run.run_id,\n    source: run.source,\n    extraction,\n    checks: {\n      action_items: items.length,\n      decisions: decisions.length,\n      unverified_quotes: unverified,\n      parts: parts.length,\n      retried_parts: parts.filter((p) => p.attempt === 2).length,\n    },\n    links: { transcript: run.transcript_link, recording: run.recording_link },\n    meta: {\n      audio_minutes: run.audio_minutes,\n      chunk_count: run.chunk_count,\n      whisper_model: $env.GROQ_WHISPER_MODEL,\n      llm_model: $env.GROQ_LLM_MODEL,\n      llm_usage: usage,\n      started_at: run.started_at,\n      extracted_at: new Date().toISOString(),\n      seconds_so_far: Math.round((Date.now() - Date.parse(run.started_at)) / 1000),\n      telegram: run.telegram,\n    },\n    transcript_plain: transcript,\n  },\n}];\n"
+        "jsCode": "// Merge the parts, drop duplicates, check every source_quote against the transcript,\n// and produce the final extraction for the approval step.\nconst parts = $input.all().map((i) => i.json).sort((a, b) => a.part_index - b.part_index);\nconst run = parts[0].run;\nconst transcript = $('Merge transcript').first().json.transcript_plain;\n\n// ---- text helpers\nconst norm = (s) => String(s || '').toLowerCase().replace(/\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]/g, ' ').replace(/[^\\p{L}\\p{N}\\s']/gu, ' ').replace(/\\s+/g, ' ').trim();\nconst words = (s) => norm(s).split(' ').filter(Boolean);\nfunction lev(a, b) {\n  if (a === b) return 0;\n  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);\n  for (let i = 1; i <= a.length; i++) {\n    const cur = [i];\n    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n    prev = cur;\n  }\n  return prev[b.length];\n}\nconst ratio = (a, b) => (a.length || b.length ? 1 - lev(a, b) / Math.max(a.length, b.length) : 1);\nconst jaccard = (a, b) => {\n  const A = new Set(words(a)), B = new Set(words(b));\n  const inter = [...A].filter((w) => B.has(w)).length;\n  return inter / (A.size + B.size - inter || 1);\n};\n\n// ---- fuzzy quote check (>= 0.85): best-matching window of the transcript\nconst tWords = words(transcript);\nconst tNorm = tWords.join(' ');\nfunction quoteScore(quote) {\n  const q = words(quote);\n  if (!q.length) return 0;\n  const qs = q.join(' ');\n  if (tNorm.includes(qs)) return 1;\n  const counts = {};\n  q.forEach((w) => (counts[w] = (counts[w] || 0) + 1));\n  const n = q.length;\n  const candidates = [];\n  for (let start = 0; start + Math.max(1, n - 3) <= tWords.length; start++) {\n    let hits = 0;\n    for (let k = start; k < Math.min(tWords.length, start + n); k++) if (counts[tWords[k]]) hits++;\n    if (hits >= n * 0.5) candidates.push([hits, start]);\n  }\n  candidates.sort((a, b) => b[0] - a[0]);\n  let best = 0;\n  for (const [, start] of candidates.slice(0, 8)) {\n    for (const len of [n - 2, n - 1, n, n + 1, n + 2]) {\n      if (len < 1) continue;\n      best = Math.max(best, ratio(qs, tWords.slice(start, start + len).join(' ')));\n    }\n  }\n  return +best.toFixed(3);\n}\n\n// ---- merge parts\nconst all = { attendees: [], decisions: [], action_items: [], open_questions: [], summaries: [], follow_ups: [], titles: [] };\nfor (const p of parts) {\n  const d = p.data;\n  all.titles.push(d.meeting_title);\n  all.summaries.push(d.summary);\n  all.attendees.push(...d.attendees);\n  all.decisions.push(...d.decisions);\n  all.action_items.push(...d.action_items);\n  all.open_questions.push(...d.open_questions);\n  if (d.follow_up_meeting?.needed) all.follow_ups.push(d.follow_up_meeting);\n}\n\nconst attendees = [];\nfor (const a of all.attendees) {\n  const hit = attendees.find((x) => norm(x.name) === norm(a.name));\n  if (!hit) attendees.push({ name: a.name, email: a.email || null });\n  else if (!hit.email && a.email) hit.email = a.email;\n}\nconst known = (run.attendees || []).map((a) => a.email).filter(Boolean);\nfor (const email of known) if (!attendees.some((a) => (a.email || '').toLowerCase() === email.toLowerCase())) attendees.push({ name: email.split('@')[0], email });\n\nconst sameOwner = (a, b) => !a.owner || !b.owner || norm(a.owner) === norm(b.owner);\nconst items = [];\nfor (const it of all.action_items) {\n  const dup = items.find((x) => sameOwner(x, it) && (jaccard(x.task, it.task) >= 0.6 || norm(x.source_quote) === norm(it.source_quote)));\n  if (!dup) { items.push({ ...it }); continue; }\n  dup.owner = dup.owner || it.owner;\n  dup.due_date = dup.due_date || it.due_date;\n  if (['high', 'medium', 'low'].indexOf(it.priority) < ['high', 'medium', 'low'].indexOf(dup.priority)) dup.priority = it.priority;\n}\nconst decisions = [];\nfor (const d of all.decisions) if (!decisions.some((x) => jaccard(x.decision, d.decision) >= 0.6)) decisions.push({ ...d });\nconst openQuestions = [...new Set(all.open_questions.map((q) => q.trim()).filter(Boolean))];\n\n// ---- deterministic date resolution from the spoken deadline phrase (IST, weeks start Monday)\nconst DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];\nconst MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];\nconst ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12,\n  thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20,\n  'twenty first': 21, 'twenty second': 22, 'twenty third': 23, 'twenty fourth': 24, 'twenty fifth': 25, 'twenty sixth': 26,\n  'twenty seventh': 27, 'twenty eighth': 28, 'twenty ninth': 29, thirtieth: 30, 'thirty first': 31 };\nconst NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };\nconst toDate = (iso) => new Date(iso + 'T00:00:00Z');\nconst iso = (d) => d.toISOString().slice(0, 10);\nconst addDays = (d, n) => new Date(d.getTime() + n * 86400000);\nconst mondayOf = (d) => addDays(d, -((d.getUTCDay() + 6) % 7));\n\nfunction resolvePhrase(phrase, meetingDate) {\n  if (!phrase) return null;\n  const p = ' ' + String(phrase).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim() + ' ';\n  const m = toDate(meetingDate);\n  const has = (re) => re.test(p);\n  // explicit dates: \"15th december\", \"december 15\", \"fifteenth december\"\n  for (let i = 0; i < 12; i++) {\n    const mon = MONTHS[i];\n    let day = null;\n    const a = p.match(new RegExp(` (\\\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${mon}[a-z]* `));\n    const b = p.match(new RegExp(` ${mon}[a-z]* (\\\\d{1,2})(?:st|nd|rd|th)? `));\n    if (a) day = +a[1]; else if (b) day = +b[1];\n    else for (const [w, n] of Object.entries(ORD)) if (p.includes(` ${w} ${mon}`) || p.includes(` ${w} of ${mon}`)) day = n;\n    if (day) {\n      let y = m.getUTCFullYear();\n      let d = new Date(Date.UTC(y, i, day));\n      if (d < m) d = new Date(Date.UTC(y + 1, i, day));\n      return iso(d);\n    }\n    if (has(new RegExp(` end of ${mon}[a-z]* `))) {\n      let y = m.getUTCFullYear(); if (i < m.getUTCMonth()) y++;\n      return iso(new Date(Date.UTC(y, i + 1, 0)));\n    }\n  }\n  if (has(/ (end of (this |the )?month|month end|mahine ke end|month ke end) /)) return iso(new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0)));\n  if (has(/ (day after tomorrow|parso|parson) /)) return iso(addDays(m, 2));\n  if (has(/ (tomorrow|kal) /)) return iso(addDays(m, 1));\n  if (has(/ (today|aaj|eod|end of day|end of the day|abhi|right now|right after) /)) return iso(m);\n  const dayIdx = DAYS.findIndex((d) => p.includes(' ' + d + ' ') || p.includes(' ' + d.slice(0, 3) + ' '));\n  if (dayIdx >= 0) {\n    if (has(/ (next|agle|agla) /)) {\n      const nextMon = addDays(mondayOf(m), 7);\n      return iso(addDays(nextMon, (dayIdx + 6) % 7));\n    }\n    let n = (dayIdx - m.getUTCDay() + 7) % 7; if (n === 0) n = 7;\n    return iso(addDays(m, n));\n  }\n  if (has(/ (next week|agle hafte|agle week|next to next week) /)) {\n    const base = addDays(mondayOf(m), has(/ next to next week /) ? 14 : 7);\n    return iso(addDays(base, 4));\n  }\n  if (has(/ (this week|is hafte|end of (this |the )?week|week end|weekend) /)) {\n    const fri = addDays(mondayOf(m), 4);\n    return iso(fri < m ? m : fri);\n  }\n  const inDays = p.match(/ in (\\d+|one|two|three|four|five|six|seven) days /);\n  if (inDays) return iso(addDays(m, NUM[inDays[1]] || +inDays[1]));\n  return null;\n}\n\nfunction resolveTime(phrase) {\n  if (!phrase) return null;\n  const p = ' ' + String(phrase).toLowerCase().replace(/\\./g, '').replace(/\\s+/g, ' ') + ' ';\n  const mt = p.match(/ (\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?::(\\d{2}))? ?(am|a m|pm|p m)? /g);\n  if (!mt) return null;\n  for (const raw of mt) {\n    const g = raw.trim().match(/^(\\d{1,2}|[a-z]+)(?::(\\d{2}))? ?(am|a m|pm|p m)?$/);\n    if (!g) continue;\n    let h = NUM[g[1]] || +g[1];\n    if (!h || h > 23) continue;\n    const ampm = g[3] ? g[3].replace(' ', '') : null;\n    if (!ampm && !g[2]) continue; // a bare number is not a time\n    if (ampm === 'pm' && h < 12) h += 12;\n    if (ampm === 'am' && h === 12) h = 0;\n    return `${String(h).padStart(2, '0')}:${g[2] || '00'}`;\n  }\n  return null;\n}\n\nfunction applyDates(extraction, meetingDate) {\n  let fixed = 0;\n  for (const a of extraction.action_items) {\n    const r = resolvePhrase(a.due_phrase, meetingDate);\n    if (r) { if (r !== a.due_date) fixed++; a.due_date = r; a.due_source = 'rule'; }\n    else a.due_source = a.due_date ? 'model' : null;\n  }\n  const f = extraction.follow_up_meeting;\n  if (f?.needed && f.when_phrase) {\n    const d = resolvePhrase(f.when_phrase, meetingDate);\n    const t = resolveTime(f.when_phrase);\n    if (d && t) { const v = `${d}T${t}:00+05:30`; if (v !== f.proposed_datetime) fixed++; f.proposed_datetime = v; }\n    else if (d && f.proposed_datetime) { const v = d + f.proposed_datetime.slice(10); if (v !== f.proposed_datetime) fixed++; f.proposed_datetime = v; }\n  }\n  return fixed;\n}\n\n// ---- verify quotes\nlet unverified = 0;\nfor (const x of [...items, ...decisions]) {\n  x.quote_score = quoteScore(x.source_quote);\n  x.verified = x.quote_score >= 0.85;\n  if (!x.verified) unverified++;\n}\n\nconst extraction = {\n  meeting_title: run.auto_title ? all.titles[0] : run.title,\n  meeting_date: run.date,\n  attendees,\n  summary: parts.length === 1 ? all.summaries[0] : all.summaries.join(' '),\n  decisions,\n  action_items: items,\n  open_questions: openQuestions,\n  follow_up_meeting: all.follow_ups[0] || { needed: false, proposed_datetime: null, when_phrase: null, agenda: null },\n};\nconst datesFixed = applyDates(extraction, run.date);\n\nconst usage = parts.reduce((acc, p) => ({\n  prompt_tokens: acc.prompt_tokens + (p.usage?.prompt_tokens || 0),\n  completion_tokens: acc.completion_tokens + (p.usage?.completion_tokens || 0),\n}), { prompt_tokens: 0, completion_tokens: 0 });\n\nreturn [{\n  json: {\n    run_id: run.run_id,\n    source: run.source,\n    extraction,\n    checks: {\n      action_items: items.length,\n      decisions: decisions.length,\n      unverified_quotes: unverified,\n      parts: parts.length,\n      retried_parts: parts.filter((p) => p.attempt === 2).length,\n      dates_set_by_rules: datesFixed,\n    },\n    eval: run.eval,\n    links: { transcript: run.transcript_link, recording: run.recording_link },\n    meta: {\n      audio_minutes: run.audio_minutes,\n      chunk_count: run.chunk_count,\n      whisper_model: $env.GROQ_WHISPER_MODEL,\n      llm_model: $env.GROQ_LLM_MODEL,\n      llm_usage: usage,\n      started_at: run.started_at,\n      extracted_at: new Date().toISOString(),\n      seconds_so_far: Math.round((Date.now() - Date.parse(run.started_at)) / 1000),\n      telegram: run.telegram,\n    },\n    transcript_plain: transcript,\n  },\n}];\n"
       },
       "id": "7decd66e-d477-5c58-a313-c8ae890040d4",
       "name": "Finalise and verify quotes",
@@ -586,6 +590,87 @@
       "position": [
         2000,
         460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "364833de-af55-57cc-b024-038b08f3e242",
+              "leftValue": "={{ $json.eval !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "06aea124-ffb8-5140-b326-433abbcb200c",
+      "name": "Save files to Drive?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b1af6bb-1106-5c78-affb-eeb69b3815b4",
+              "leftValue": "={{ $json.eval === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "71ae5feb-60f7-5845-8973-b73e29304480",
+      "name": "Eval run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1900,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Eval runs stop here: no Drive files, no approval message.\nreturn $input.all();\n"
+      },
+      "id": "7bddcd25-e66c-57ed-ba88-7497b59279c9",
+      "name": "Eval result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        340
       ]
     }
   ],
@@ -660,9 +745,27 @@
       "main": [
         [
           {
+            "node": "Save files to Drive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save files to Drive?": {
+      "main": [
+        [
+          {
             "node": "Transcript file",
             "type": "main",
             "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Files saved",
+            "type": "main",
+            "index": 2
           }
         ]
       ]
@@ -866,6 +969,24 @@
     },
     "Finalise and verify quotes": {
       "main": [
+        [
+          {
+            "node": "Eval run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eval run?": {
+      "main": [
+        [
+          {
+            "node": "Eval result",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Run 03 Approval & Actions",

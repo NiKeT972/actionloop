@@ -1,0 +1,107 @@
+{
+  "sample": "05_q1_roadmap",
+  "meeting_date": "2026-11-30",
+  "action_items": [
+    {
+      "task": "Write the PRD for UPI autopay",
+      "owner": "Riya",
+      "due_date": "2026-12-04",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Estimate the effort for the KYC migration",
+      "owner": "Sameer",
+      "due_date": "2026-12-01",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Share wireframes for the new onboarding flow",
+      "owner": "Tanvi",
+      "due_date": "2026-12-09",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Run five user interviews with merchants who dropped off",
+      "owner": "Tanvi",
+      "due_date": null,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Tell sales the credit card feature is postponed to Q2",
+      "owner": "Riya",
+      "due_date": null,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Upgrade Postgres to version 16",
+      "owner": "Sameer",
+      "due_date": "2026-12-11",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Set up automated regression tests for the payment flows",
+      "owner": "Fatima",
+      "due_date": "2026-12-31",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Update the API docs for the webhook changes",
+      "owner": null,
+      "due_date": null,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Talk to the RBI compliance consultant about mandate rules",
+      "owner": "Nikhil",
+      "due_date": "2026-12-04",
+      "due_alternatives": [
+        "2026-12-05",
+        "2026-12-06"
+      ],
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Send the Q1 roadmap to the board",
+      "owner": "Riya",
+      "due_date": "2026-12-15",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Write rollback steps for the Postgres upgrade",
+      "owner": "Sameer",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Share compliance notes with the team",
+      "owner": "Nikhil",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Add a section on mandate edge cases to the PRD",
+      "owner": "Riya",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Check the budget for a second QA engineer",
+      "owner": "Nikhil",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    }
+  ],
+  "decisions": [
+    "UPI autopay is the top priority for Q1",
+    "Postpone the credit card feature to Q2",
+    "Release every two weeks from January"
+  ],
+  "follow_up": {
+    "needed": true,
+    "datetime": "2026-12-07T10:00:00+05:30"
+  }
+}

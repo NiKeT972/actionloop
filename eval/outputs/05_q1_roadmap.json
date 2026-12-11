@@ -1,0 +1,272 @@
+{
+  "run_id": "20261130-eval-64",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "PayKaro Q1 roadmap planning",
+    "meeting_date": "2026-11-30",
+    "attendees": [
+      {
+        "name": "Rhea",
+        "email": null
+      },
+      {
+        "name": "Nikhil",
+        "email": null
+      },
+      {
+        "name": "Fatima",
+        "email": null
+      },
+      {
+        "name": "Sameer",
+        "email": null
+      },
+      {
+        "name": "Merely",
+        "email": null
+      }
+    ],
+    "summary": "The meeting focused on planning PayKaro's Q1 roadmap, reviewing five major candidate initiatives. The team prioritized UPI AutoPay as the top feature and agreed to postpone the credit card bill payment to Q2. Action items were assigned for the PRD, KYC migration estimate, onboarding wireframes, Postgres upgrade, and automated regression tests. Compliance consultation with the RBI and updates to API documentation were also noted. A quick review meeting was scheduled for next Monday at 10 AM to finalize estimates and the PRD. The board will receive the finalized Q1 roadmap by 15 December.",
+    "decisions": [
+      {
+        "decision": "UPI AutoPay is the top priority for Q1",
+        "source_quote": "Okay decided UPI AutoPay is the top priority for Q1 Great I write the PRD for UPI AutoPay Friday tak final PRD share kardungi",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Postpone credit card feature to Q2 and inform sales",
+        "source_quote": "Then we decide it. We postpone the credit card feature to Q2. Rhea, please let sales know.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Release train every two weeks starting January",
+        "source_quote": "Fine with backend. Okay, decided. From January we release every two weeks.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Schedule quick review next Monday at 10 AM",
+        "source_quote": "Let's do a quick review next Monday at 10 AM once Sameer's estimate and the PRD are in.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Write PRD for UPI AutoPay",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "due_phrase": "Friday tak",
+        "priority": "medium",
+        "source_quote": "Okay decided UPI AutoPay is the top priority for Q1 Great I write the PRD for UPI AutoPay Friday tak final PRD share kardungi",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Include merchant list and edge cases in PRD",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Friday is good. Please include the merchant list and the edge cases Fatima mentioned.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Add section on mandate edge cases to PRD",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Yes, I'll add a section on mandate edge cases.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Estimate effort for KYC migration",
+        "owner": "Sameer",
+        "due_date": "2026-12-01",
+        "due_phrase": "by tomorrow",
+        "priority": "high",
+        "source_quote": "I'll estimate the effort for the KYC migration by tomorrow.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Share wireframes for new onboarding flow",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I can share wireframes for the new onboarding.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Do quick tests with support team for onboarding",
+        "owner": null,
+        "due_date": "2026-12-09",
+        "due_phrase": "Next Wednesday",
+        "priority": "medium",
+        "source_quote": "I want to do a couple of quick tests with the support team first.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Run 5 user interviews with dropped-off merchants",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "I like to run 5 user interviews with merchants who dropped off.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Inform sales about postponing credit card feature",
+        "owner": "Rhea",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Then we decide it. We postpone the credit card feature to Q2. Rhea, please let sales know.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Perform Postgres upgrade (PostGrace)",
+        "owner": null,
+        "due_date": "2026-12-11",
+        "due_phrase": "next week",
+        "priority": "medium",
+        "source_quote": "I can do the post-graze upgrade agle half day, next week, before the autopay work starts.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Write rollback steps for Postgres upgrade",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Yes, I'll write the rollback steps in the ticket.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Set up automated regression tests for payment flows",
+        "owner": null,
+        "due_date": "2026-12-31",
+        "due_phrase": "by the end of December",
+        "priority": "medium",
+        "source_quote": "Yes. I'll set up automated regression tests for the payment flows by the end of December.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Update API docs for webhook changes",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Someone should update the API docs for the webhook changes.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Talk to RBI compliance consultant about mandate rules",
+        "owner": null,
+        "due_date": "2026-12-04",
+        "due_phrase": "this week",
+        "priority": "medium",
+        "source_quote": "Before we start AutoPay, I want to talk to the RBI compliance consultant about the mandate rules. I'll do that this week.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Share compliance notes with the team",
+        "owner": null,
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Yes, I'll share notes with all of you.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      },
+      {
+        "task": "Send Q1 roadmap to board",
+        "owner": null,
+        "due_date": "2026-12-15",
+        "due_phrase": "by 15th December",
+        "priority": "medium",
+        "source_quote": "I'll send the Q1 roadmap to the board by 15th December.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": "rule"
+      },
+      {
+        "task": "Review budget for hiring second QA engineer",
+        "owner": "Merely",
+        "due_date": null,
+        "due_phrase": null,
+        "priority": "medium",
+        "source_quote": "Merely, I think we might need one, but let me look at the budget.",
+        "quote_score": 1,
+        "verified": true,
+        "due_source": null
+      }
+    ],
+    "open_questions": [
+      "Do we hire a second QA engineer?",
+      "Are we supporting international cards in Q1?"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-12-07T10:00:00+05:30",
+      "when_phrase": "next Monday at 10 AM",
+      "agenda": "quick review once Sameer's estimate and the PRD are in"
+    }
+  },
+  "checks": {
+    "action_items": 16,
+    "decisions": 4,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0,
+    "dates_set_by_rules": 1
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 10.26,
+    "chunk_count": 2,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 3436,
+      "completion_tokens": 5844
+    },
+    "started_at": "2026-12-11T14:43:52.140Z",
+    "extracted_at": "2026-12-11T14:44:11.884Z",
+    "seconds_so_far": 20,
+    "telegram": null
+  }
+}

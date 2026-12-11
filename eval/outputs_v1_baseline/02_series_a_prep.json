@@ -1,0 +1,145 @@
+{
+  "run_id": "20261123-eval-34",
+  "source": "eval",
+  "extraction": {
+    "meeting_title": "Series A data room prep",
+    "meeting_date": "2026-11-23",
+    "attendees": [
+      {
+        "name": "Vikram",
+        "email": null
+      },
+      {
+        "name": "Sneha",
+        "email": null
+      },
+      {
+        "name": "Kabir",
+        "email": null
+      }
+    ],
+    "summary": "The meeting was held to prepare the data room for the upcoming Series A partner meetings. The team reviewed the need to update the financial model with October actuals and add the new hiring plan. Sneha was tasked with consolidating customer contracts and organizing them into folders. Kabir agreed to record a short product demo video, focusing on the dashboard and mobile app. The cap table will be sent to a lawyer for review next week. The group decided to raise $3 million in this round and to keep churn‑cohort data out of the data room until an NDA is signed. The deck with the new market size slide will be sent to Mehta at Bloom today. A follow‑up check‑in is scheduled for Thursday at 4 pm to assess data‑room progress.",
+    "decisions": [
+      {
+        "decision": "We raised $3 million in this round and will close by end of January",
+        "source_quote": "Okay, decided. We raised $3 million in this round. And we target closing the round by end of January.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "decision": "Do not share churn cohort data until an NDA is signed",
+        "source_quote": "We do not share churn cohort data until the fund signs an NDA After NDA we share it with a written explanation.",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "action_items": [
+      {
+        "task": "Update financial model with October Actuals",
+        "owner": null,
+        "due_date": "2026-11-25",
+        "priority": "medium",
+        "source_quote": "I will update the financial model with October Actuals by Wednesday.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Add new hiring plan to financial model",
+        "owner": null,
+        "due_date": "2026-11-25",
+        "priority": "medium",
+        "source_quote": "Please also add the new hiring plan in the model, the one we discussed last week.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Pull together all customer contracts into data room",
+        "owner": "Sneha",
+        "due_date": "2026-11-25",
+        "priority": "medium",
+        "source_quote": "Can you pull them together Haan the data room in the room",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Create folder per customer with contract and order form",
+        "owner": "Sneha",
+        "due_date": "2026-11-25",
+        "priority": "medium",
+        "source_quote": "Great! Make one folder per customer with the contract and the latest order form.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Record a 5-minute product demo video",
+        "owner": "Kabir",
+        "due_date": "2026-11-27",
+        "priority": "medium",
+        "source_quote": "I'll record a 5-minute product demo video, Friday talk.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Get cap table reviewed by lawyer",
+        "owner": null,
+        "due_date": "2026-11-30",
+        "priority": "medium",
+        "source_quote": "I get the cap table reviewed by our lawyer next week",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Send deck to Mehta at Bloom with new market size slide",
+        "owner": null,
+        "due_date": "2026-11-23",
+        "priority": "medium",
+        "source_quote": "I am sending the deck to Mehta at Bloom today.",
+        "quote_score": 1,
+        "verified": true
+      },
+      {
+        "task": "Book meeting room for investor visits",
+        "owner": "Sneha",
+        "due_date": null,
+        "priority": "medium",
+        "source_quote": "Sneha, can you book a meeting room for the investor visits?",
+        "quote_score": 1,
+        "verified": true
+      }
+    ],
+    "open_questions": [
+      "Should the Dubai Pilot revenue be included in the numbers?"
+    ],
+    "follow_up_meeting": {
+      "needed": true,
+      "proposed_datetime": "2026-11-26T16:00:00+05:30",
+      "agenda": "Quick check-in on data room status"
+    }
+  },
+  "checks": {
+    "action_items": 8,
+    "decisions": 2,
+    "unverified_quotes": 0,
+    "parts": 1,
+    "retried_parts": 0
+  },
+  "eval": true,
+  "links": {
+    "transcript": null,
+    "recording": null
+  },
+  "meta": {
+    "audio_minutes": 6.54,
+    "chunk_count": 1,
+    "whisper_model": "whisper-large-v3-turbo",
+    "llm_model": "openai/gpt-oss-120b",
+    "llm_usage": {
+      "prompt_tokens": 2491,
+      "completion_tokens": 3881
+    },
+    "started_at": "2026-12-11T14:28:07.242Z",
+    "extracted_at": "2026-12-11T14:28:20.571Z",
+    "seconds_so_far": 13,
+    "telegram": null
+  }
+}

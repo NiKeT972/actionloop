@@ -1,0 +1,64 @@
+{
+  "sample": "04_campaign_planning",
+  "meeting_date": "2026-12-08",
+  "action_items": [
+    {
+      "task": "Share the Diwali campaign numbers with Kavya",
+      "owner": "Ishaan",
+      "due_date": "2026-12-08",
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Design the hero banner with two options",
+      "owner": "Arjun",
+      "due_date": "2026-12-14",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Write ten Instagram captions",
+      "owner": "Pooja",
+      "due_date": "2026-12-10",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Set up the Meta ads budget split",
+      "owner": "Ishaan",
+      "due_date": "2026-12-11",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Get budget approval from the founders",
+      "owner": "Kavya",
+      "due_date": "2026-12-31",
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Reach out to three micro influencers",
+      "owner": "Pooja",
+      "due_date": null,
+      "owner_named_nearby": true
+    },
+    {
+      "task": "Set up the tracking pixels again",
+      "owner": "Ishaan",
+      "due_date": "2026-12-11",
+      "optional": true,
+      "owner_named_nearby": false
+    },
+    {
+      "task": "Pull data on referral fraud from other D2C brands",
+      "owner": "Ishaan",
+      "due_date": null,
+      "optional": true,
+      "owner_named_nearby": false
+    }
+  ],
+  "decisions": [
+    "Republic Day campaign budget is five lakh",
+    "Drop the Twitter ads"
+  ],
+  "follow_up": {
+    "needed": true,
+    "datetime": "2026-12-11T11:00:00+05:30"
+  }
+}
