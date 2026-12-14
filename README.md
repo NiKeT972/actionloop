@@ -115,7 +115,7 @@ Three entry points produce the same payload and start `02_transcribe_extract` (w
 | **Telegram** | Send the bot a voice note, audio or video file (max 20 MB, a Telegram bot limit). A caption becomes the meeting title. Messages from any chat other than `TELEGRAM_CHAT_ID` are ignored. | the tunnel (`WEBHOOK_URL`) |
 | **Google Drive** | Drop an audio/video file into the `ActionLoop Inbox` folder (checked every minute) | `ActionLoop Google Drive` credential; the folder ID is set in the trigger |
 
-After importing, open the Drive trigger and pick your own `ActionLoop Inbox` folder (the exported folder ID belongs to the author's Drive). The Telegram trigger only activates while the tunnel is running and `WEBHOOK_URL` points at it.
+After importing, open the Drive trigger and pick your own `ActionLoop Inbox` folder (the exported folder ID belongs to the author's Drive). The Telegram trigger only activates while the tunnel is running and `WEBHOOK_URL` points at it. If voice notes stop arriving after a restart, switch `01 Intake` off and on in n8n: that registers the bot's webhook again, and Telegram then delivers the messages it was holding.
 
 Payload passed to `02` (binary recording under `file`):
 ```json
@@ -183,7 +183,9 @@ Tested with the sample meeting: one Edit round (owner change and a dropped item)
 - **Digest:** every day at 9:00 IST, `04` queries the Notion Action Items database for items that are not Done and are due today or earlier, and sends one Telegram message: counts, then ⏰ Overdue (with days late) and 📌 Due today, grouped by owner, with priority dots and a Notion link per item. With nothing due it says so.
 - Run it on demand: open the workflow in n8n and click **Execute workflow**, or from the command line (while n8n is running, so the task runner needs another port):
   ```powershell
-  $env:N8N_RUNNERS_BROKER_PORT = '5690'; n8n execute --id=ActionLoop04Dgst
+  # first load .env into this shell, as start-local.ps1 does
+  $env:N8N_RUNNERS_BROKER_PORT = '5690'; $env:N8N_BLOCK_ENV_ACCESS_IN_NODE = 'false'; $env:TZ = 'Asia/Kolkata'
+  n8n execute --id=ActionLoop04Dgst
   ```
 - **Error alerts:** `99` is the error workflow of `01`–`04`. Any failed run (including the extraction's Stop and Error after two invalid outputs) sends a Telegram alert with the workflow name, the failing node, the error message and details, the execution ID and a link to that execution in the editor.
 

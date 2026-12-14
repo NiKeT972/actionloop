@@ -48,6 +48,13 @@ if ($Tunnel -and -not $NoN8n) {
         }
     }
     if (-not $url) { throw "Tunnel did not report a URL within 60 s. Check the 'cloudflared tunnel' window." }
+    # Wait until the new hostname resolves publicly. If n8n starts earlier, Telegram may fail to
+    # reach the webhook it registers, and voice notes never arrive until 01 Intake is re-activated.
+    $tunnelHost = ([Uri]$url).Host
+    for ($i = 0; $i -lt 30; $i++) {
+        try { Resolve-DnsName $tunnelHost -Server 1.1.1.1 -Type A -ErrorAction Stop | Out-Null; break } catch { Start-Sleep -Seconds 2 }
+    }
+    Start-Sleep -Seconds 5
     $env:WEBHOOK_URL = $url
     $lines = Get-Content $envFile
     if ($lines -match '^WEBHOOK_URL=') { $lines = $lines -replace '^WEBHOOK_URL=.*', "WEBHOOK_URL=$url" }
