@@ -15,10 +15,32 @@ After most meetings the follow-up is the part that slips: who agreed to what, by
 - **Error handling:** retries on rate limits and network errors, and an error workflow that sends a Telegram alert with the failing node and a link to the execution.
 - **Evaluation:** 5 scripted Indian-startup meetings (33 min of audio, Hinglish deadlines), answer keys and a one-command scorer.
 
-> Status: Phases 0–6 done and tested end to end. Phase 7 (portfolio polish) in progress: workflow and Telegram screenshots and a demo GIF are still to come. Runs locally on Windows without Docker.
+> Status: all phases (0–7) done and tested end to end. Runs locally on Windows without Docker.
+
+![Demo: recording in, approval on Telegram, tasks out](docs/demo.gif)
 
 ## Results
 Action items found: **94% recall, 83% precision**. Due dates **97%** correct, follow-up meetings 5/5, decisions 12/13. Owners are the weak spot (**37%** overall, **73%** when the owner's name is said near the task), because Whisper has no speaker labels: see [Known limitations](#known-limitations) and the [full results](#evaluation-eval).
+
+## Screenshots
+| Approval request on Telegram | After **Approve** | Daily digest |
+|---|---|---|
+| ![Telegram approval message](docs/screenshots/telegram_approval.png) | ![Approved: links to Notion, Gmail draft, Calendar](docs/screenshots/telegram_approved.png) | ![Daily digest](docs/screenshots/telegram_digest.png) |
+
+**`01` Intake:** Telegram, Google Drive and a web form, normalised into one payload
+![01 Intake workflow](docs/screenshots/wf_01_intake.png)
+
+**`02` Transcribe & extract:** media-prep chunks → Whisper → LLM extraction → validate / retry → quote check
+![02 Transcribe and extract workflow](docs/screenshots/wf_02_transcribe_extract.png)
+
+**`03` Approval & actions:** send-and-wait approval; Edit loops back, Approve writes to Notion, Gmail and Calendar, every outcome is logged
+![03 Approval and actions workflow](docs/screenshots/wf_03_approval_actions.png)
+
+| `04` Daily digest | `99` Error handler |
+|---|---|
+| ![04 Daily digest workflow](docs/screenshots/wf_04_daily_digest.png) | ![99 Error handler workflow](docs/screenshots/wf_99_error_handler.png) |
+
+The demo GIF is rebuilt from these screenshots with `python scripts/make_demo_gif.py`.
 
 ## Architecture
 
