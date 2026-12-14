@@ -1,25 +1,54 @@
 # ActionLoop
 
-**Meeting recording in → approved tasks, follow-up email and calendar invites out.**
+**Meeting recording in → approved tasks, follow-up email draft and calendar event out.**
 
-ActionLoop is an n8n automation that transcribes a meeting, pulls out the summary, decisions and action items with an LLM, asks you to approve them on Telegram, and then creates Notion tasks, a Gmail follow-up draft and Calendar events. A daily digest reminds you about anything due.
+ActionLoop is a self-hosted [n8n](https://n8n.io) automation. Send it a meeting recording (Telegram, a web form or a Google Drive folder) and it transcribes it, pulls out the summary, decisions and action items with an LLM, and asks you on Telegram to **Approve, Edit or Reject**. Only after you approve does it create Notion tasks, a Gmail follow-up *draft* and a Calendar event. Every morning at 9:00 IST it reminds you about anything due.
 
-> Status: Phases 0–5 done (infrastructure, media-prep service, intake from form / Telegram / Google Drive, transcription and extraction, Telegram approval with Notion / Gmail draft / Calendar actions and a run log, daily digest and error alerts). Phase 6 (samples and evaluation) next.
+## The problem
+After most meetings the follow-up is the part that slips: who agreed to what, by when, and did anyone send the recap? Fully automatic AI note-takers write tasks straight into your tools, including the ones they got wrong. ActionLoop keeps a human in the loop: the AI does the tedious extraction, you check it on your phone in a few seconds, and only approved work reaches your tools.
+
+## What it shows
+- **n8n workflow design:** five workflows (intake, transcribe & extract, approval & actions, daily digest, error handler) plus an eval runner, connected with sub-workflow calls.
+- **Structured LLM extraction:** strict JSON schema, validation against a data contract with one self-correcting retry, chunk-and-merge for long meetings, and a fuzzy check that every `source_quote` really appears in the transcript.
+- **Deterministic where it matters:** the model returns the spoken deadline ("Thursday tak", "agle hafte", "next Monday") and code turns it into a date in IST, which raised due-date accuracy from 84% to 97%.
+- **Human-in-the-loop:** Telegram send-and-wait approval with plain-language edits ("make #2 owner Rahul, drop #4") applied by the LLM and sent back for another round.
+- **Error handling:** retries on rate limits and network errors, and an error workflow that sends a Telegram alert with the failing node and a link to the execution.
+- **Evaluation:** 5 scripted Indian-startup meetings (33 min of audio, Hinglish deadlines), answer keys and a one-command scorer.
+
+> Status: Phases 0–6 done and tested end to end. Phase 7 (portfolio polish) in progress: workflow and Telegram screenshots and a demo GIF are still to come. Runs locally on Windows without Docker.
+
+## Results
+Action items found: **94% recall, 83% precision**. Due dates **97%** correct, follow-up meetings 5/5, decisions 12/13. Owners are the weak spot (**37%** overall, **73%** when the owner's name is said near the task), because Whisper has no speaker labels: see [Known limitations](#known-limitations) and the [full results](#evaluation-eval).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  A[Drive folder / Telegram / Web form] --> B[n8n: Intake]
-  B --> C[media-prep: ffmpeg chunking]
-  C --> D[Groq Whisper: transcript]
-  D --> E[LLM: extract JSON + validate + verify quotes]
-  E --> F{Telegram: Approve / Edit / Reject}
-  F -- Edit --> G[LLM: apply edits] --> F
-  F -- Approve --> H[Notion tasks + meeting page]
-  F -- Approve --> I[Gmail draft]
-  F -- Approve --> J[Google Calendar]
-  H --> K[Daily 9 AM digest on Telegram]
+  subgraph Intake["01 Intake"]
+    A1[Telegram voice / audio / video]
+    A2[Web form]
+    A3[Drive folder 'ActionLoop Inbox']
+  end
+  Intake --> B[media-prep<br/>ffmpeg: mono 16 kHz, 10-min chunks]
+  subgraph Extract["02 Transcribe & extract"]
+    B --> C[Groq Whisper per chunk<br/>merge with offsets]
+    C --> D[LLM gpt-oss-120b<br/>strict JSON schema]
+    D --> E{Valid?}
+    E -- no --> D2[Retry once with errors] --> E
+    E -- yes --> F[Resolve deadline phrases in code<br/>fuzzy-check source quotes]
+  end
+  C -.-> T[(Transcript .txt in Drive)]
+  subgraph Approve["03 Approval & actions"]
+    F --> G{Telegram:<br/>Approve / Edit / Reject}
+    G -- Edit --> H[LLM applies edits] --> G
+    G -- Approve --> I[Notion meeting + action items]
+    I --> J[Gmail draft, never sent]
+    J --> K[Calendar event, no guests]
+    G -- Reject --> L[Log and stop]
+  end
+  Approve --> R[(Run log sheet)]
+  I -.-> M["04 Daily digest, 9:00 IST"] --> N[Telegram]
+  X["99 Error handler"] -.alerts.-> N
 ```
 
 ## Setup (about 30 minutes)
@@ -73,6 +102,7 @@ n8n import:workflow --input=workflows\04_daily_digest.json
 n8n import:workflow --input=workflows\03_approval_actions.json
 n8n import:workflow --input=workflows\02_transcribe_extract.json
 n8n import:workflow --input=workflows\01_intake.json
+n8n import:workflow --input=workflows\98_eval_runner.json   # optional, only for the evaluation
 ```
 After editing a workflow in the UI, run `python scripts/export_workflows.py` to save it back to `workflows/`. It strips owner details and timestamps, and refuses to write if it spots anything that looks like a secret.
 
@@ -115,12 +145,12 @@ intake payload → media-prep /prepare (mono 16 kHz MP3 chunks, ~10 min each)
   → merge parts, de-duplicate, fuzzy-check every source_quote (≥ 0.85) → start 03_approval_actions
 ```
 - **Models:** `GROQ_WHISPER_MODEL=whisper-large-v3-turbo`, `GROQ_LLM_MODEL=openai/gpt-oss-120b` (Llama 3.3 70B was retired by Groq in August 2026). Both are env vars, so swapping models is a `.env` change.
-- **Dates:** the prompt gets the meeting date plus a 15-day calendar with weekdays, so "by Friday", "kal", "next Wednesday" resolve to real dates in IST instead of the model doing weekday arithmetic.
+- **Dates:** the prompt gets the meeting date plus a 15-day calendar with weekdays, and the model also returns the deadline words as spoken (`due_phrase`, and `when_phrase` for the follow-up meeting). Code then resolves phrases like "by Friday", "kal tak", "parso tak", "next Wednesday", "agle hafte", "mahine ke end tak" or "15th December" against the meeting date in IST and overrides the model's date when it can (`due_source: rule`). Weeks start on Monday; "next week" with no day means Friday of next week.
 - **Long meetings:** transcripts over ~12k tokens are split, extracted per part and merged (action items de-duplicated by owner + task similarity).
 - **Quote check:** each action item and decision gets `quote_score` and `verified`; anything under 0.85 is shown as ⚠️ unverified.
 - The output (`extraction`, `checks`, `links` to transcript and recording, `meta` with audio minutes, timings and token usage) is what Phase 4 sends for approval.
 
-Sample run (`samples/scripts/01_sprint_sync.txt`, 3 min, 3 speakers, Hinglish deadline): 6 action items and 2 decisions, all quotes verified, "kal tak" → next day, "next Wednesday at eleven" → `2026-12-16T11:00:00+05:30`, about 18 seconds end to end.
+A 5–10 minute meeting takes about 10–40 seconds end to end (see [Evaluation](#evaluation-eval)).
 
 ### Sample meetings
 `samples/scripts/*.txt` are scripted meetings (one `Name: line` per turn, voices in the header). Generate the audio (gitignored) with:
@@ -250,6 +280,13 @@ docs/                diagrams, screenshots, demo
 ```
 
 ## Known limitations
-- Whisper doesn't label speakers, so owners are inferred from names said in the meeting. Mis-heard words at the start of a line can look like names (in the TTS sample Whisper hears "Meree"); owners can be corrected in the Telegram Edit step.
-- Groq's free tier has rate limits; long meetings are chunked to stay within them.
-- Runs locally; the Telegram webhook and the approval form need the tunnel, and the 9:00 digest only runs if n8n is running at that time.
+- **No speaker diarisation.** Whisper doesn't label speakers, so owners are inferred from names said in the meeting. When someone just says "I'll do it" and their name isn't said nearby, the owner is left empty (20 of the 31 tasks with an owner in the eval). Whisper also mis-hears names ("Riya" → "Rhea", "Ishaan" → "Ishan") or invents one at the start of a line ("Meree"). Owners can be fixed in the Telegram Edit step.
+- **Groq free tier:** 8,000 LLM tokens per minute for this model, and a file-size limit on Whisper uploads. media-prep chunks the audio, HTTP nodes retry after the wait Groq asks for, and the eval pauses 65 s between meetings.
+- **Synthetic eval data:** the samples are TTS voices reading scripts, which is cleaner than a real meeting (no crosstalk, no background noise). Real recordings will score lower.
+- **Runs locally:** the Telegram webhook and the approval form need the Cloudflare quick tunnel, whose URL changes on each start, and the 9:00 digest only runs if n8n is running then.
+
+## Next steps
+- Speaker diarisation (e.g. pyannote in media-prep, or a transcription API with speaker labels) and mapping speakers to attendees, to fix owner accuracy.
+- Real meeting recordings in the eval set, and a CI job that re-runs the eval when a prompt changes.
+- Match owners to Notion users and attendee emails, so tasks are assigned and the follow-up draft is addressed automatically.
+- Host it (a small VPS or n8n Cloud) with a fixed domain instead of the quick tunnel.
